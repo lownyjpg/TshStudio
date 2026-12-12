@@ -140,6 +140,17 @@ function loadOBJSource(url, name, temporaryUrl = null, materials = null) {
     currentUrl = temporaryUrl;
     if (!materials) applyPreviewMaterial(object);
 
+    // Analiza las UV originales del OBJ; no modifica ni recalcula sus coordenadas.
+    islands = detectIslands(object);
+    assigned.clear();
+    selected = -1;
+    uvCount.textContent = islands.length + " ISLA(S) UV DETECTADA(S)";
+    uvEmpty.classList.toggle("hidden", islands.length > 0);
+    uvSelection.textContent = islands.length
+      ? "Selecciona una isla UV para asignarle un diseño"
+      : "Este OBJ no contiene coordenadas UV";
+    drawUV();
+
     scene.add(object);
     fitCamera(object);
     setModelStatus(name);
