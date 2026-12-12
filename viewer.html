@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#e9ebef">
+  <meta name="theme-color" content="#c4c7cc">
   <title>Vista 3D de polera</title>
   <style>
     * { box-sizing: border-box; }
     html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
-    body { background: #e9ebef; font-family: Inter, Arial, sans-serif; }
+    body { background: #c4c7cc; font-family: Inter, Arial, sans-serif; }
     #viewer { display: block; width: 100%; height: 100%; outline: none; }
     .controls {
       position: fixed; right: 22px; bottom: 22px; z-index: 2;
@@ -68,7 +68,7 @@
     const loading = document.querySelector("#loading");
     const errorBox = document.querySelector("#error");
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#e9ebef");
+    scene.background = new THREE.Color("#c4c7cc");
 
     const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 1000);
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
