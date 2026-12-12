@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#101216">
   <title>TshStudio — 3D T-Shirt Visualizer</title>
-  <link rel="stylesheet" href="./style.css?v=12">
+  <link rel="stylesheet" href="./style.css?v=13">
 </head>
 <body>
   <div class="app-shell">
@@ -30,6 +30,15 @@
           <h1>Proyecto nuevo</h1>
           <p>Prepara tu diseño y visualízalo sobre la prenda.</p>
         </div>
+
+        <section class="panel-section project-details">
+          <div class="section-title"><span class="step">00</span><h2>Datos del proyecto</h2></div>
+          <label class="project-field" for="projectName">Nombre del proyecto</label>
+          <input class="project-input" id="projectName" type="text" placeholder="Ej. Colección invierno 2027" maxlength="70">
+          <label class="project-field" for="clientName">Cliente</label>
+          <input class="project-input" id="clientName" type="text" placeholder="Nombre del cliente" maxlength="70">
+          <p class="helper-text">Estos datos aparecerán en la vista que envíes al cliente.</p>
+        </section>
 
         <section class="panel-section">
           <div class="section-title"><span class="step">01</span><h2>Modelo 3D</h2></div>
