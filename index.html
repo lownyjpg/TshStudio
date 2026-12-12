@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101216">
+  <title>TshStudio — 3D T-Shirt Visualizer</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="TshStudio inicio">
+        <span class="brand-mark">T</span>
+        <span class="brand-name">TshStudio</span>
+        <span class="version">ALPHA</span>
+      </a>
+      <div class="topbar-center">3D GARMENT WORKSPACE</div>
+      <div class="topbar-right">
+        <span class="status-dot"></span>
+        <span id="appStatus">Esperando modelo</span>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar">
+        <div class="sidebar-heading">
+          <span class="eyebrow">WORKSPACE</span>
+          <h1>Proyecto nuevo</h1>
+          <p>Prepara tu diseño y visualízalo sobre la prenda.</p>
+        </div>
+
+        <section class="panel-section">
+          <div class="section-title"><span class="step">01</span><h2>Modelo 3D</h2></div>
+          <label class="upload-card" for="objInput" id="objDrop">
+            <span class="upload-icon">＋</span>
+            <strong>Importar modelo OBJ</strong>
+            <small>Selecciona tu archivo .obj</small>
+            <span class="upload-action">EXAMINAR ARCHIVO</span>
+          </label>
+          <input id="objInput" type="file" accept=".obj" hidden>
+          <p class="file-note" id="modelFileName">No hay ningún modelo cargado.</p>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-title"><span class="step">02</span><h2>Diseño Illustrator</h2></div>
+          <div class="coming-card">
+            <div class="ai-mark">Ai</div>
+            <div>
+              <strong>Archivo .AI</strong>
+              <small>Importación de artboards</small>
+            </div>
+            <span class="coming-tag">PRÓXIMO</span>
+          </div>
+          <p class="helper-text">Prepararemos la importación del documento Illustrator y la actualización de sus cinco mesas de trabajo.</p>
+        </section>
+
+        <section class="panel-section uv-section">
+          <div class="section-title"><span class="step">03</span><h2>Zonas de diseño</h2></div>
+          <div class="uv-list">
+            <div class="uv-row"><span class="uv-number">01</span><span>Zona frontal</span><span class="uv-state">Pendiente</span></div>
+            <div class="uv-row"><span class="uv-number">02</span><span>Zona trasera</span><span class="uv-state">Pendiente</span></div>
+            <div class="uv-row"><span class="uv-number">03</span><span>Manga izquierda</span><span class="uv-state">Pendiente</span></div>
+            <div class="uv-row"><span class="uv-number">04</span><span>Manga derecha</span><span class="uv-state">Pendiente</span></div>
+            <div class="uv-row"><span class="uv-number">05</span><span>Cuello / extra</span><span class="uv-state">Pendiente</span></div>
+          </div>
+          <p class="helper-text">Los nombres y asignaciones se ajustarán a las islas UV de tu OBJ.</p>
+        </section>
+
+        <footer class="sidebar-footer">
+          <span class="footer-mark">T</span>
+          <span>Created by Lowny.jpg</span>
+          <span class="footer-beta">BUILD 0.1</span>
+        </footer>
+      </aside>
+
+      <section class="viewport">
+        <div class="viewport-toolbar">
+          <div class="viewport-label"><span class="live-dot"></span> VIEWPORT <span class="separator">/</span> PERSPECTIVE</div>
+          <div class="view-actions">
+            <button class="tool-button active" id="orbitButton" title="Rotar cámara">ROTATE</button>
+            <button class="tool-button" id="resetButton" title="Restablecer vista">RESET VIEW</button>
+          </div>
+        </div>
+
+        <div class="canvas-wrap" id="canvasWrap">
+          <canvas id="viewer"></canvas>
+          <div class="empty-state" id="emptyState">
+            <div class="shirt-outline">
+              <svg viewBox="0 0 180 180" role="img" aria-label="Silueta de camiseta">
+                <path d="M57 28 75 20h30l18 8 31 18-18 34-18-10v82H62V70L44 80 26 46z" />
+                <path d="m57 28 18 27h30l18-27M75 20c0 12 30 12 30 0" />
+              </svg>
+            </div>
+            <span class="empty-kicker">3D PREVIEW</span>
+            <h2>Tu prenda comienza aquí</h2>
+            <p>Importa tu modelo OBJ para abrir el espacio de visualización 3D.</p>
+            <button class="primary-button" id="emptyImportButton">IMPORTAR MODELO <span>↗</span></button>
+          </div>
+          <div class="viewport-hint" id="viewportHint">Arrastra para rotar <span>·</span> Scroll para zoom</div>
+          <div class="viewport-coordinates">X <span>0.00</span> &nbsp; Y <span>0.00</span> &nbsp; Z <span>0.00</span></div>
+        </div>
+
+        <div class="bottom-bar">
+          <div class="bottom-info"><span class="bottom-indicator"></span><span id="bottomStatus">No hay modelo en escena</span></div>
+          <div class="bottom-info">OBJ LOADER <span class="bottom-divider">|</span> THREE.JS</div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
