@@ -277,7 +277,10 @@ function animate() {
 }
 animate();
 const uvCanvas=document.querySelector("#uvCanvas"),uvCtx=uvCanvas.getContext("2d"),uvWrap=document.querySelector("#uvCanvasWrap"),uvEmpty=document.querySelector("#uvEmpty"),uvCount=document.querySelector("#uvCount"),uvSelection=document.querySelector("#uvSelection"),library=document.querySelector("#designLibrary");
-let islands=[],selected=-1,designs=[],assigned=new Map(),atlas=document.createElement("canvas");atlas.width=atlas.height=2048;const atlasTexture=new THREE.CanvasTexture(atlas);atlasTexture.colorSpace=THREE.SRGBColorSpace;atlas.getContext("2d").fillStyle="#ffffff";atlas.getContext("2d").fillRect(0,0,atlas.width,atlas.height);
+let islands=[],selected=-1,designs=[],assigned=new Map(),atlas=document.createElement("canvas");
+const uvWidthInput=document.querySelector("#uvImageWidth"),uvHeightInput=document.querySelector("#uvImageHeight");
+function updateUVTransformControls(){const item=assigned.get(selected);const disabled=!item;if(uvWidthInput)uvWidthInput.disabled=disabled;if(uvHeightInput)uvHeightInput.disabled=disabled;if(!item)return;uvWidthInput.value=Math.round(item.scaleX*100);uvHeightInput.value=Math.round(item.scaleY*100)}
+function updateAssignedScale(axis,value,keepRatio=false){const item=assigned.get(selected);if(!item)return;const next=Math.max(10,Math.min(300,Number(value)||100))/100;if(keepRatio){item.scaleX=next;item.scaleY=next}else item[axis]=next;updateUVTransformControls();applyAtlas()}atlas.width=atlas.height=2048;const atlasTexture=new THREE.CanvasTexture(atlas);atlasTexture.colorSpace=THREE.SRGBColorSpace;atlas.getContext("2d").fillStyle="#ffffff";atlas.getContext("2d").fillRect(0,0,atlas.width,atlas.height);
 function meshes(root){const a=[];root.traverse(o=>{if(o.isMesh&&o.geometry?.attributes?.uv)a.push(o)});return a}
 function detectIslands(root){const result=[];for(const mesh of meshes(root)){const uv=mesh.geometry.attributes.uv,pos=mesh.geometry.attributes.position,idx=mesh.geometry.index,n=idx?idx.count/3:pos.count/3,tris=[];for(let t=0;t<n;t++){const tri=[];for(let k=0;k<3;k++){const id=idx?idx.getX(t*3+k):t*3+k;tri.push([uv.getX(id),uv.getY(id)])}tris.push(tri)}const p=tris.map((_,i)=>i),find=x=>p[x]===x?x:(p[x]=find(p[x])),join=(a,b)=>{a=find(a);b=find(b);if(a!==b)p[b]=a},edges=new Map();tris.forEach((tri,i)=>tri.forEach((a,k)=>{const b=tri[(k+1)%3],key=[a,b].map(q=>q.map(v=>Math.round(v*1e5)).join(",")).sort().join("|");if(edges.has(key))join(i,edges.get(key));else edges.set(key,i)}));const groups=new Map();tris.forEach((t,i)=>{const r=find(i);if(!groups.has(r))groups.set(r,[]);groups.get(r).push(t)});for(const ts of groups.values()){let minU=Infinity,maxU=-Infinity,minV=Infinity,maxV=-Infinity;for(const tri of ts)for(const q of tri){if(q[0]<minU)minU=q[0];if(q[0]>maxU)maxU=q[0];if(q[1]<minV)minV=q[1];if(q[1]>maxV)maxV=q[1]}result.push({triangles:ts,b:{minU,maxU,minV,maxV},mesh})}}return result.sort((a,b)=>(b.b.maxU-b.b.minU)*(b.b.maxV-b.b.minV)-(a.b.maxU-a.b.minU)*(a.b.maxV-a.b.minV))}
 function pointTri(p,a,b,c){const s=(p1,p2,p3)=>(p1[0]-p3[0])*(p2[1]-p3[1])-(p2[0]-p3[0])*(p1[1]-p3[1]),d=[s(p,a,b),s(p,b,c),s(p,c,a)];return !(d.some(x=>x<0)&&d.some(x=>x>0))}
@@ -292,13 +295,14 @@ function drawUV(){
  islands.forEach((it,i)=>{
   const b=it.b,item=assigned.get(i),x=ox+b.minU*s,y=oy+(1-b.maxV)*s,iw=Math.max(1,(b.maxU-b.minU)*s),ih=Math.max(1,(b.maxV-b.minV)*s);
   // Primero dibuja la imagen en el rectángulo UV para asegurar una vista previa visible.
-  if(item&&item.canvas&&item.canvas.width>0&&item.canvas.height>0){
+  if(item&&item.design?.canvas&&item.design.canvas.width>0&&item.design.canvas.height>0){
+   const dw=iw*item.scaleX,dh=ih*item.scaleY;
    uvCtx.save();uvCtx.globalAlpha=1;uvCtx.imageSmoothingEnabled=true;uvCtx.imageSmoothingQuality="high";
-   uvCtx.drawImage(item.canvas,x,y,iw,ih);uvCtx.restore();
+   uvCtx.drawImage(item.design.canvas,x+(iw-dw)/2,y+(ih-dh)/2,dw,dh);uvCtx.restore();
   }
   // Mantiene las líneas UV semitransparentes para dejar ver el diseño debajo.
   uvCtx.save();
-  uvCtx.globalAlpha=0.4;
+  uvCtx.globalAlpha=0.25;
   uvCtx.beginPath();
   it.triangles.forEach(t=>{uvCtx.moveTo(ox+t[0][0]*s,oy+(1-t[0][1])*s);uvCtx.lineTo(ox+t[1][0]*s,oy+(1-t[1][1])*s);uvCtx.lineTo(ox+t[2][0]*s,oy+(1-t[2][1])*s);uvCtx.closePath()});
   if(!item){uvCtx.fillStyle="rgba(174,190,211,.13)";uvCtx.fill();uvCtx.fillStyle="#fff";uvCtx.font="bold 11px sans-serif";uvCtx.textAlign="center";uvCtx.fillText(String(i+1).padStart(2,"0"),ox+(b.minU+b.maxU)*s/2,oy+(2-b.minV-b.maxV)*s/2)}
@@ -307,8 +311,8 @@ function drawUV(){
  });
  uvCanvas.dataset.ox=ox;uvCanvas.dataset.oy=oy;uvCanvas.dataset.scale=s;
 }
-function applyAtlas(){const c=atlas.getContext("2d");c.clearRect(0,0,2048,2048);c.fillStyle="#fff";c.fillRect(0,0,2048,2048);islands.forEach((it,i)=>{const item=assigned.get(i);if(!item)return;const b=it.b,x=b.minU*2048,y=(1-b.maxV)*2048,w=(b.maxU-b.minU)*2048,h=(b.maxV-b.minV)*2048;c.save();c.beginPath();it.triangles.forEach(t=>{t.forEach(([u,v],k)=>{k?c.lineTo(u*2048,(1-v)*2048):c.moveTo(u*2048,(1-v)*2048)});c.closePath()});c.clip();c.drawImage(item.canvas,x,y,w,h);c.restore()});atlasTexture.needsUpdate=true;if(currentModel)meshes(currentModel).forEach(m=>(Array.isArray(m.material)?m.material:[m.material]).forEach(mat=>{mat.map=atlasTexture;mat.color.set(0xffffff);mat.needsUpdate=true}));drawUV()}
-function assign(i,item){if(i<0||!item)return;assigned.set(i,item);selected=i;uvSelection.textContent="Isla UV "+(i+1)+" · "+item.name;applyAtlas()}
+function applyAtlas(){const c=atlas.getContext("2d");c.clearRect(0,0,2048,2048);c.fillStyle="#fff";c.fillRect(0,0,2048,2048);islands.forEach((it,i)=>{const item=assigned.get(i);if(!item)return;const b=it.b,x=b.minU*2048,y=(1-b.maxV)*2048,w=(b.maxU-b.minU)*2048,h=(b.maxV-b.minV)*2048;c.save();c.beginPath();it.triangles.forEach(t=>{t.forEach(([u,v],k)=>{k?c.lineTo(u*2048,(1-v)*2048):c.moveTo(u*2048,(1-v)*2048)});c.closePath()});c.clip();const dw=w*item.scaleX,dh=h*item.scaleY;c.drawImage(item.design.canvas,x+(w-dw)/2,y+(h-dh)/2,dw,dh);c.restore()});atlasTexture.needsUpdate=true;if(currentModel)meshes(currentModel).forEach(m=>(Array.isArray(m.material)?m.material:[m.material]).forEach(mat=>{mat.map=atlasTexture;mat.color.set(0xffffff);mat.needsUpdate=true}));drawUV()}
+function assign(i,item){if(i<0||!item)return;assigned.set(i,{design:item,scaleX:1,scaleY:1});selected=i;uvSelection.textContent="Isla UV "+(i+1)+" · "+item.name;updateUVTransformControls();applyAtlas()}
 function renderLibrary(){library.innerHTML="";if(!designs.length){library.innerHTML='<p class="library-empty">Carga un archivo Illustrator para ver sus diseños.</p>';return}designs.forEach((it,i)=>{const card=document.createElement("div");card.className="design-card";card.draggable=true;const img=document.createElement("img");img.src=it.canvas.toDataURL();const name=document.createElement("span");name.textContent=it.name;const src=document.createElement("small");src.textContent=it.source;card.append(img,name,src);card.addEventListener("dragstart",e=>e.dataTransfer.setData("text/plain",String(i)));card.addEventListener("click",()=>assign(selected,it));library.append(card)})}
 async function importAI(file,slot){if(!file)return;const label=document.querySelector(slot===1?"#aiPrimaryName":"#aiSecondName");label.textContent="Importando…";try{const pdfjs=await import("https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.mjs");pdfjs.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.worker.mjs";const pdf=await pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise,source=slot===1?"DISEÑO PRINCIPAL":"SEGUNDO DISEÑO",added=[];for(let n=1;n<=pdf.numPages;n++){const page=await pdf.getPage(n),vp=page.getViewport({scale:1.5}),cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;await page.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;added.push({name:file.name+" · Mesa "+n,source,canvas:cv})}designs=designs.filter(x=>x.source!==source).concat(added);label.textContent=file.name+" · "+pdf.numPages+" mesa(s)";renderLibrary()}catch(err){console.error(err);label.textContent="Error: guarda el .AI con compatibilidad PDF"}}
 document.querySelector("#aiInput").addEventListener("change",e=>importAI(e.target.files[0],1));
@@ -330,6 +334,8 @@ async function importPDF(file){
  }catch(err){console.error(err);label.textContent="Error al importar PDF";}
 }
 document.querySelector("#pdfInput").addEventListener("change",e=>importPDF(e.target.files[0]));
-uvCanvas.addEventListener("click",e=>{selected=hit(e.clientX,e.clientY);uvSelection.textContent=selected>=0?"Isla UV "+(selected+1)+(assigned.has(selected)?" · Diseño aplicado":" · Vacía"):"Selecciona una isla UV";drawUV()});
+uvCanvas.addEventListener("click",e=>{selected=hit(e.clientX,e.clientY);uvSelection.textContent=selected>=0?"Isla UV "+(selected+1)+(assigned.has(selected)?" · Diseño aplicado":" · Vacía"):"Selecciona una isla UV";updateUVTransformControls();drawUV()});
+uvWidthInput.addEventListener("input",e=>updateAssignedScale("scaleX",e.target.value,e.shiftKey));
+uvHeightInput.addEventListener("input",e=>updateAssignedScale("scaleY",e.target.value,e.shiftKey));
 uvCanvas.addEventListener("dragover",e=>e.preventDefault());uvCanvas.addEventListener("drop",e=>{e.preventDefault();const i=hit(e.clientX,e.clientY),item=designs[Number(e.dataTransfer.getData("text/plain"))];assign(i,item)});
 new ResizeObserver(drawUV).observe(uvWrap);
