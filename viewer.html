@@ -3,19 +3,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#c4c7cc">
+  <meta name="theme-color" content="#777b82">
   <title>Vista 3D de polera</title>
   <style>
     * { box-sizing: border-box; }
     html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
-    body { background: #c4c7cc; font-family: Inter, Arial, sans-serif; }
+    body { background: #777b82; font-family: Inter, Arial, sans-serif; }
     #viewer { display: block; width: 100%; height: 100%; outline: none; }
     .controls {
       position: fixed; right: 22px; bottom: 22px; z-index: 2;
       display: flex; align-items: center; gap: 12px;
     }
     .hint {
-      color: #6f7783; font-size: 11px; letter-spacing: .08em;
+      color: #f0f1f3; font-size: 11px; letter-spacing: .08em;
       text-transform: uppercase; user-select: none;
     }
     button {
@@ -27,13 +27,13 @@
     button:hover { background: #fff; }
     #loading {
       position: fixed; inset: 0; display: grid; place-items: center;
-      color: #737b87; font-size: 12px; letter-spacing: .12em;
+      color: #f0f1f3; font-size: 12px; letter-spacing: .12em;
       text-transform: uppercase; pointer-events: none;
     }
     #loading.hidden { display: none; }
     #error {
       position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%);
-      max-width: 90%; color: #555e6a; font-size: 13px; text-align: center;
+      max-width: 90%; color: #ffffff; font-size: 13px; text-align: center;
       display: none;
     }
     @media (max-width: 600px) {
@@ -68,7 +68,7 @@
     const loading = document.querySelector("#loading");
     const errorBox = document.querySelector("#error");
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#c4c7cc");
+    scene.background = new THREE.Color("#777b82");
 
     const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 1000);
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
