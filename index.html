@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#101216">
   <title>TshStudio — 3D T-Shirt Visualizer</title>
-  <link rel="stylesheet" href="./style.css?v=15">
+  <link rel="stylesheet" href="./style.css?v=16">
 </head>
 <body>
   <div class="app-shell">
@@ -69,6 +69,12 @@
           <div id="designLibrary" class="design-library"><p class="library-empty">Carga un archivo AI o inserta un PDF para ver sus diseños.</p></div>
           <p class="helper-text">Arrastra cada diseño hasta una isla UV.</p>
         </section>
+        <section class="panel-section publication-section">
+          <div class="section-title"><span class="step">04</span><h2>Proyectos de clientes</h2></div>
+          <button class="tool-button publication-add-button" id="addPublicationButton" type="button">＋ REGISTRAR PROYECTO ACTUAL</button>
+          <div id="publicationLibrary" class="publication-library"><p class="library-empty">Todavía no hay proyectos registrados.</p></div>
+          <p class="helper-text">Biblioteca local de proyectos preparados. Los enlaces online se activarán al conectar el servicio de publicación.</p>
+        </section>
         <footer class="sidebar-footer">
           <span class="footer-mark">T</span>
           <span>Created by Lowny.jpg</span>
@@ -118,6 +124,6 @@
       }
     }
   </script>
-  <script type="module" src="./main.js?v=21"></script>
+  <script type="module" src="./main.js?v=22"></script>
 </body>
 </html>
