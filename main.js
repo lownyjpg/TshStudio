@@ -150,6 +150,7 @@ function loadOBJSource(url, name, temporaryUrl = null, materials = null) {
       islands = detectIslands(object);
       assigned.clear();
       selected = -1;
+      updateUVTransformControls();
       uvCount.textContent = islands.length + " ISLA(S) UV DETECTADA(S)";
       uvEmpty.classList.toggle("hidden", islands.length > 0);
       uvSelection.textContent = islands.length
@@ -335,7 +336,11 @@ async function importPDF(file){
 }
 document.querySelector("#pdfInput").addEventListener("change",e=>importPDF(e.target.files[0]));
 uvCanvas.addEventListener("click",e=>{selected=hit(e.clientX,e.clientY);uvSelection.textContent=selected>=0?"Isla UV "+(selected+1)+(assigned.has(selected)?" · Diseño aplicado":" · Vacía"):"Selecciona una isla UV";updateUVTransformControls();drawUV()});
-uvWidthInput.addEventListener("input",e=>updateAssignedScale("scaleX",e.target.value,e.shiftKey));
-uvHeightInput.addEventListener("input",e=>updateAssignedScale("scaleY",e.target.value,e.shiftKey));
+let uvShiftHeld=false;
+window.addEventListener("keydown",e=>{if(e.key==="Shift")uvShiftHeld=true});
+window.addEventListener("keyup",e=>{if(e.key==="Shift")uvShiftHeld=false});
+window.addEventListener("blur",()=>{uvShiftHeld=false});
+uvWidthInput.addEventListener("change",e=>updateAssignedScale("scaleX",e.target.value,uvShiftHeld));
+uvHeightInput.addEventListener("change",e=>updateAssignedScale("scaleY",e.target.value,uvShiftHeld));
 uvCanvas.addEventListener("dragover",e=>e.preventDefault());uvCanvas.addEventListener("drop",e=>{e.preventDefault();const i=hit(e.clientX,e.clientY),item=designs[Number(e.dataTransfer.getData("text/plain"))];assign(i,item)});
 new ResizeObserver(drawUV).observe(uvWrap);
