@@ -1,7 +1,7 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js";
 import { OBJLoader } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/OBJLoader.js";
-import { MTLLoader } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/MTLLoader.js";
+import { OBJExporter } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/exporters/OBJExporter.js";
 
 const canvas = document.querySelector("#viewer");
 const canvasWrap = document.querySelector("#canvasWrap");
@@ -95,7 +95,7 @@ function applyPreviewMaterial(object) {
     // Conserva la geometría y sus UV; solo sustituye los materiales
     // para no utilizar las texturas originales de CLO como definitivas.
     const makeMaterial = () => new THREE.MeshStandardMaterial({
-      color: 0xd9dce2,
+      color: 0xffffff,
       roughness: 0.82,
       metalness: 0.02,
       side: THREE.DoubleSide
@@ -184,38 +184,10 @@ function loadOBJ(file) {
 }
 
 function loadDefaultModel() {
-  appStatus.textContent = "Cargando texturas...";
-  modelFileName.textContent = "Preparando materiales de libeo...";
-  bottomStatus.textContent = "Cargando Base Color y Normal Map...";
-
-  const mtlLoader = new MTLLoader();
-  mtlLoader.setPath("./assets/models/");
-  mtlLoader.setResourcePath("./assets/models/");
-
-  mtlLoader.load("libeo.mtl", (materials) => {
-    materials.preload();
-
-    // CLO exporta el mapa normal como map_bump. Lo asignamos como
-    // normalMap de Three.js para interpretarlo correctamente.
-    Object.values(materials.materials).forEach((material) => {
-      if (material.bumpMap) {
-        material.normalMap = material.bumpMap;
-        material.bumpMap = null;
-        material.needsUpdate = true;
-      }
-      material.side = THREE.DoubleSide;
-      material.roughness = 0.88;
-    });
-
-    loadOBJSource("./assets/models/libeo.obj", "libeo.obj · texturas CLO", null, materials);
-  }, undefined, (error) => {
-    console.error("Error cargando MTL/texturas:", error);
-    appStatus.textContent = "Error al cargar texturas";
-    modelFileName.textContent = "No se pudieron cargar libeo.mtl o sus imágenes.";
-    bottomStatus.textContent = "Revisa las rutas de Base Color y Normal Map";
-    // Si falla el MTL, al menos intenta mostrar el OBJ con material neutro.
-    loadOBJSource("./assets/models/libeo.obj", "libeo.obj · sin texturas");
-  });
+  appStatus.textContent = "Cargando modelo...";
+  modelFileName.textContent = "Preparando modelo base blanco...";
+  bottomStatus.textContent = "Cargando geometría OBJ sin texturas externas...";
+  loadOBJSource("./assets/models/libeo.obj", "libeo.obj · base blanca");
 }
 
 objInput.addEventListener("change", (event) => loadOBJ(event.target.files?.[0]));
@@ -248,6 +220,24 @@ document.querySelector("#orbitButton").addEventListener("click", (event) => {
 objDrop.addEventListener("drop", (event) => {
   const file = [...(event.dataTransfer?.files || [])].find((item) => item.name.toLowerCase().endsWith(".obj"));
   if (file) loadOBJ(file);
+});
+
+const sendClientButton = document.querySelector("#sendClientButton");
+sendClientButton.addEventListener("click", () => {
+  if (!currentModel) { appStatus.textContent = "Primero carga un modelo OBJ"; return; }
+  try {
+    const previewData = {
+      model: new OBJExporter().parse(currentModel),
+      texture: atlas.toDataURL("image/png"),
+      modelName: modelFileName.textContent || "Modelo 3D"
+    };
+    localStorage.setItem("tshstudio-client-preview", JSON.stringify(previewData));
+    const opened = window.open("./client-view.html", "_blank");
+    if (!opened) appStatus.textContent = "Permite las ventanas emergentes para abrir la vista";
+  } catch (error) {
+    console.error("No se pudo preparar la vista de cliente:", error);
+    appStatus.textContent = "No se pudo preparar la vista de cliente";
+  }
 });
 
 loadDefaultModel();
