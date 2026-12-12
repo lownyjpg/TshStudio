@@ -265,7 +265,7 @@ function detectIslands(root){const result=[];for(const mesh of meshes(root)){con
 function pointTri(p,a,b,c){const s=(p1,p2,p3)=>(p1[0]-p3[0])*(p2[1]-p3[1])-(p2[0]-p3[0])*(p1[1]-p3[1]),d=[s(p,a,b),s(p,b,c),s(p,c,a)];return !(d.some(x=>x<0)&&d.some(x=>x>0))}
 function hit(x,y){const r=uvCanvas.getBoundingClientRect(),u=(x-r.left-+uvCanvas.dataset.ox)/+uvCanvas.dataset.scale,v=1-(y-r.top-+uvCanvas.dataset.oy)/+uvCanvas.dataset.scale;return islands.findIndex(it=>it.triangles.some(t=>pointTri([u,v],...t)))}
 function drawUV(){
- const r=uvWrap.getBoundingClientRect(),d=Math.min(window.devicePixelRatio||1,2),w=Math.max(1,r.width),h=Math.max(1,r.height);
+ const r=uvCanvas.getBoundingClientRect(),d=Math.min(window.devicePixelRatio||1,2),w=Math.max(1,r.width),h=Math.max(1,r.height);
  uvCanvas.width=Math.round(w*d);uvCanvas.height=Math.round(h*d);uvCtx.setTransform(d,0,0,d,0,0);uvCtx.clearRect(0,0,w,h);
  if(!islands.length)return;
  const s=Math.max(1,Math.min(w-36,h-36)),ox=(w-s)/2,oy=(h-s)/2;
@@ -273,20 +273,16 @@ function drawUV(){
  for(let k=0;k<=10;k++){const q=ox+s*k/10;uvCtx.beginPath();uvCtx.moveTo(q,oy);uvCtx.lineTo(q,oy+s);uvCtx.stroke();uvCtx.beginPath();uvCtx.moveTo(ox,q);uvCtx.lineTo(ox+s,q);uvCtx.stroke()}
  islands.forEach((it,i)=>{
   const b=it.b,item=assigned.get(i),x=ox+b.minU*s,y=oy+(1-b.maxV)*s,iw=Math.max(1,(b.maxU-b.minU)*s),ih=Math.max(1,(b.maxV-b.minV)*s);
-  uvCtx.beginPath();
-  it.triangles.forEach(t=>{uvCtx.moveTo(ox+t[0][0]*s,oy+(1-t[0][1])*s);uvCtx.lineTo(ox+t[1][0]*s,oy+(1-t[1][1])*s);uvCtx.lineTo(ox+t[2][0]*s,oy+(1-t[2][1])*s);uvCtx.closePath()});
-  uvCtx.fillStyle="rgba(174,190,211,.13)";uvCtx.fill();
+  // Primero dibuja la imagen en el rectángulo UV para asegurar una vista previa visible.
   if(item&&item.canvas&&item.canvas.width>0&&item.canvas.height>0){
-   uvCtx.save();
-   uvCtx.clip();
-   uvCtx.imageSmoothingEnabled=true;uvCtx.imageSmoothingQuality="high";
-   uvCtx.drawImage(item.canvas,x,y,iw,ih);
-   uvCtx.restore();
+   uvCtx.save();uvCtx.globalAlpha=1;uvCtx.imageSmoothingEnabled=true;uvCtx.imageSmoothingQuality="high";
+   uvCtx.drawImage(item.canvas,x,y,iw,ih);uvCtx.restore();
   }
+  // Dibuja el contorno real de los triángulos por encima de la imagen.
   uvCtx.beginPath();
   it.triangles.forEach(t=>{uvCtx.moveTo(ox+t[0][0]*s,oy+(1-t[0][1])*s);uvCtx.lineTo(ox+t[1][0]*s,oy+(1-t[1][1])*s);uvCtx.lineTo(ox+t[2][0]*s,oy+(1-t[2][1])*s);uvCtx.closePath()});
+  if(!item){uvCtx.fillStyle="rgba(174,190,211,.13)";uvCtx.fill();uvCtx.fillStyle="#fff";uvCtx.font="bold 11px sans-serif";uvCtx.textAlign="center";uvCtx.fillText(String(i+1).padStart(2,"0"),ox+(b.minU+b.maxU)*s/2,oy+(2-b.minV-b.maxV)*s/2)}
   uvCtx.strokeStyle=i===selected?"#65a6ff":item?"#78aef5":"#a4b2c4";uvCtx.lineWidth=i===selected?2.5:1.2;uvCtx.stroke();
-  if(!item){uvCtx.fillStyle="#fff";uvCtx.font="bold 11px sans-serif";uvCtx.textAlign="center";uvCtx.fillText(String(i+1).padStart(2,"0"),ox+(b.minU+b.maxU)*s/2,oy+(2-b.minV-b.maxV)*s/2)}
  });
  uvCanvas.dataset.ox=ox;uvCanvas.dataset.oy=oy;uvCanvas.dataset.scale=s;
 }
