@@ -360,12 +360,12 @@ function getImageRect(index){
  const x=ox+b.minU*s,y=oy+(1-b.maxV)*s,w=Math.max(1,(b.maxU-b.minU)*s),h=Math.max(1,(b.maxV-b.minV)*s);
  const dw=w*item.scaleX,dh=h*item.scaleY;
  const bx=x+(w-dw)/2+item.offsetX*w,by=y+(h-dh)/2+item.offsetY*h,cx=uvCanvas.clientWidth/2,cy=uvCanvas.clientHeight/2;
- return {x:cx+uvPanX+(bx-cx)*uvViewZoom,y:cy+uvPanY+(by-cy)*uvViewZoom,w:dw*uvViewZoom,h:dh*uvViewZoom,baseW:w,baseH:h};
+ return {x:cx+uvPanX+(bx-cx)*uvViewZoom,y:cy+uvPanY+(by-cy)*uvViewZoom,w:dw*uvViewZoom,h:dh*uvViewZoom,rawW:dw,rawH:dh,baseW:w,baseH:h};
 }
 function resizeUVImage(item,rect,dx,dy,corner,keepRatio){
  const sx=corner.includes("r")?1:-1,sy=corner.includes("b")?1:-1;
- let nw=Math.max(12,rect.w+dx*sx),nh=Math.max(12,rect.h+dy*sy);
- if(keepRatio){const ratio=rect.w/Math.max(1,rect.h);if(Math.abs(dx)>Math.abs(dy))nh=nw/ratio;else nw=nh*ratio}
+ let nw=Math.max(12,rect.rawW+dx/uvViewZoom*sx),nh=Math.max(12,rect.rawH+dy/uvViewZoom*sy);
+ if(keepRatio){const ratio=rect.rawW/Math.max(1,rect.rawH);if(Math.abs(dx)>Math.abs(dy))nh=nw/ratio;else nw=nh*ratio}
  item.scaleX=Math.max(.1,Math.min(3,nw/rect.baseW));item.scaleY=Math.max(.1,Math.min(3,nh/rect.baseH));
 }
 uvCanvas.addEventListener("pointerdown",e=>{
@@ -386,7 +386,7 @@ uvCanvas.addEventListener("pointermove",e=>{
  if(uvPanDrag){uvPanX=uvPanDrag.panX+(e.clientX-uvPanDrag.startX);uvPanY=uvPanDrag.panY+(e.clientY-uvPanDrag.startY);scheduleUVDraw();return}
  if(!uvDrag){const r=uvCanvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,rect=getImageRect(selected);if(rect&&x>=rect.x-8&&x<=rect.x+rect.w+8&&y>=rect.y-8&&y<=rect.y+rect.h+8)uvCanvas.style.cursor="move";else uvCanvas.style.cursor="crosshair";return}
  const r=uvCanvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,dx=x-uvDrag.lastX,dy=y-uvDrag.lastY;
- if(uvDrag.mode==="move"){uvDrag.item.offsetX+=dx/uvDrag.rect.baseW;uvDrag.item.offsetY+=dy/uvDrag.rect.baseH}
+ if(uvDrag.mode==="move"){uvDrag.item.offsetX+=dx/(uvViewZoom*uvDrag.rect.baseW);uvDrag.item.offsetY+=dy/(uvViewZoom*uvDrag.rect.baseH)}
  else resizeUVImage(uvDrag.item,uvDrag.rect,x-uvDrag.startX,y-uvDrag.startY,uvDrag.corner,e.shiftKey);
  uvDrag.lastX=x;uvDrag.lastY=y;scheduleUVDraw();
 });
