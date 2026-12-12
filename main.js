@@ -148,6 +148,7 @@ function loadOBJSource(url, name, temporaryUrl = null, materials = null) {
     // Analiza las UV originales sin modificar la geometría.
     try {
       islands = detectIslands(object);
+      invalidateUVCache();
       assigned.clear();
       selected = -1;
       uvCount.textContent = islands.length + " ISLA(S) UV DETECTADA(S)";
