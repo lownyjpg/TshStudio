@@ -87,6 +87,69 @@ function setModelStatus(name) {
   viewportHint.textContent = "Arrastra para rotar · Scroll para zoom · Click derecho para desplazar";
 }
 
+function applyPreviewMaterial(object) {
+  object.traverse((child) => {
+    if (!child.isMesh) return;
+
+    // Conserva la geometría y sus UV; solo sustituye los materiales
+    // para no utilizar las texturas originales de CLO como definitivas.
+    const makeMaterial = () => new THREE.MeshStandardMaterial({
+      color: 0xd9dce2,
+      roughness: 0.82,
+      metalness: 0.02,
+      side: THREE.DoubleSide
+    });
+
+    child.material = Array.isArray(child.material)
+      ? child.material.map(() => makeMaterial())
+      : makeMaterial();
+
+    child.castShadow = true;
+    child.receiveShadow = true;
+  });
+}
+
+function clearCurrentModel() {
+  if (!currentModel) return;
+
+  scene.remove(currentModel);
+  currentModel.traverse((child) => {
+    if (!child.isMesh) return;
+    child.geometry?.dispose();
+    if (Array.isArray(child.material)) child.material.forEach((material) => material.dispose());
+    else child.material?.dispose();
+  });
+
+  currentModel = null;
+  if (currentUrl) {
+    URL.revokeObjectURL(currentUrl);
+    currentUrl = null;
+  }
+}
+
+function loadOBJSource(url, name, temporaryUrl = null) {
+  appStatus.textContent = "Cargando modelo...";
+  bottomStatus.textContent = "Preparando geometría 3D...";
+
+  objLoader.load(url, (object) => {
+    clearCurrentModel();
+
+    currentModel = object;
+    currentUrl = temporaryUrl;
+    applyPreviewMaterial(object);
+
+    scene.add(object);
+    fitCamera(object);
+    setModelStatus(name);
+  }, undefined, (error) => {
+    console.error("Error cargando OBJ:", error);
+    if (temporaryUrl) URL.revokeObjectURL(temporaryUrl);
+    appStatus.textContent = "Error al cargar";
+    modelFileName.textContent = "No se pudo leer el OBJ. Revisa el archivo e inténtalo nuevamente.";
+    bottomStatus.textContent = "Error al importar el modelo";
+  });
+}
+
 function loadOBJ(file) {
   if (!file || !file.name.toLowerCase().endsWith(".obj")) {
     appStatus.textContent = "Formato no compatible";
@@ -95,53 +158,11 @@ function loadOBJ(file) {
   }
 
   const url = URL.createObjectURL(file);
-  objLoader.load(url, (object) => {
-    if (currentModel) {
-      scene.remove(currentModel);
-      currentModel.traverse((child) => {
-        if (child.isMesh) {
-          child.geometry?.dispose();
-          if (Array.isArray(child.material)) child.material.forEach((m) => m.dispose());
-          else child.material?.dispose();
-        }
-      });
-    }
-    if (currentUrl) URL.revokeObjectURL(currentUrl);
-    currentUrl = url;
-    currentModel = object;
+  loadOBJSource(url, file.name, url);
+}
 
-    const fallbackMaterial = new THREE.MeshStandardMaterial({
-      color: 0xd9dce2,
-      roughness: 0.82,
-      metalness: 0.02,
-      side: THREE.DoubleSide
-    });
-
-    object.traverse((child) => {
-      if (child.isMesh) {
-        if (!child.material || child.material.length === 0) child.material = fallbackMaterial;
-        else {
-          const materials = Array.isArray(child.material) ? child.material : [child.material];
-          materials.forEach((material) => {
-            material.side = THREE.DoubleSide;
-            material.needsUpdate = true;
-          });
-        }
-        child.castShadow = true;
-        child.receiveShadow = true;
-      }
-    });
-
-    scene.add(object);
-    fitCamera(object);
-    setModelStatus(file.name);
-  }, undefined, (error) => {
-    console.error("Error cargando OBJ:", error);
-    URL.revokeObjectURL(url);
-    appStatus.textContent = "Error al cargar";
-    modelFileName.textContent = "No se pudo leer el OBJ. Revisa el archivo e inténtalo nuevamente.";
-    bottomStatus.textContent = "Error al importar el modelo";
-  });
+function loadDefaultModel() {
+  loadOBJSource("./assets/models/libeo.obj", "libeo.obj");
 }
 
 objInput.addEventListener("change", (event) => loadOBJ(event.target.files?.[0]));
@@ -175,6 +196,8 @@ objDrop.addEventListener("drop", (event) => {
   const file = [...(event.dataTransfer?.files || [])].find((item) => item.name.toLowerCase().endsWith(".obj"));
   if (file) loadOBJ(file);
 });
+
+loadDefaultModel();
 
 function animate() {
   requestAnimationFrame(animate);
