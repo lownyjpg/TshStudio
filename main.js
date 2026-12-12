@@ -228,12 +228,23 @@ sendClientButton.addEventListener("click", () => {
   try {
     const previewData = {
       model: new OBJExporter().parse(currentModel),
-      texture: atlas.toDataURL("image/png"),
+      // Sin diseños asignados, el visor recibe el modelo completamente blanco y sin mapa.
+      texture: assigned.size ? atlas.toDataURL("image/png") : null,
       modelName: modelFileName.textContent || "Modelo 3D"
     };
-    localStorage.setItem("tshstudio-client-preview", JSON.stringify(previewData));
+    // Abrir durante el clic del usuario para evitar el bloqueo de ventanas emergentes.
     const opened = window.open("./client-view.html", "_blank");
-    if (!opened) appStatus.textContent = "Permite las ventanas emergentes para abrir la vista";
+    if (!opened) {
+      appStatus.textContent = "Permite las ventanas emergentes para abrir la vista";
+      return;
+    }
+    try {
+      localStorage.setItem("tshstudio-client-preview", JSON.stringify(previewData));
+      appStatus.textContent = "Vista de cliente enviada";
+    } catch (storageError) {
+      opened.close();
+      throw new Error("El proyecto es demasiado grande para preparar la vista. Reduce el tamaño de los diseños.");
+    }
   } catch (error) {
     console.error("No se pudo preparar la vista de cliente:", error);
     appStatus.textContent = "No se pudo preparar la vista de cliente";
@@ -280,7 +291,25 @@ function applyAtlas(){const c=atlas.getContext("2d");c.clearRect(0,0,2048,2048);
 function assign(i,item){if(i<0||!item)return;assigned.set(i,item);selected=i;uvSelection.textContent="Isla UV "+(i+1)+" · "+item.name;applyAtlas()}
 function renderLibrary(){library.innerHTML="";if(!designs.length){library.innerHTML='<p class="library-empty">Carga un archivo Illustrator para ver sus diseños.</p>';return}designs.forEach((it,i)=>{const card=document.createElement("div");card.className="design-card";card.draggable=true;const img=document.createElement("img");img.src=it.canvas.toDataURL();const name=document.createElement("span");name.textContent=it.name;const src=document.createElement("small");src.textContent=it.source;card.append(img,name,src);card.addEventListener("dragstart",e=>e.dataTransfer.setData("text/plain",String(i)));card.addEventListener("click",()=>assign(selected,it));library.append(card)})}
 async function importAI(file,slot){if(!file)return;const label=document.querySelector(slot===1?"#aiPrimaryName":"#aiSecondName");label.textContent="Importando…";try{const pdfjs=await import("https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.mjs");pdfjs.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.worker.mjs";const pdf=await pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise,source=slot===1?"DISEÑO PRINCIPAL":"SEGUNDO DISEÑO",added=[];for(let n=1;n<=pdf.numPages;n++){const page=await pdf.getPage(n),vp=page.getViewport({scale:1.5}),cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;await page.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;added.push({name:file.name+" · Mesa "+n,source,canvas:cv})}designs=designs.filter(x=>x.source!==source).concat(added);label.textContent=file.name+" · "+pdf.numPages+" mesa(s)";renderLibrary()}catch(err){console.error(err);label.textContent="Error: guarda el .AI con compatibilidad PDF"}}
-document.querySelector("#aiInput").addEventListener("change",e=>importAI(e.target.files[0],1));document.querySelector("#aiSecondInput").addEventListener("change",e=>importAI(e.target.files[0],2));
+document.querySelector("#aiInput").addEventListener("change",e=>importAI(e.target.files[0],1));
+async function importPDF(file){
+ if(!file)return;
+ const label=document.querySelector("#pdfName");label.textContent="Importando PDF…";
+ try{
+  const pdfjs=await import("https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.mjs");
+  pdfjs.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.worker.mjs";
+  const pdf=await pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise,added=[];
+  for(let n=1;n<=pdf.numPages;n++){
+   const page=await pdf.getPage(n),vp=page.getViewport({scale:1.5}),cv=document.createElement("canvas");
+   cv.width=vp.width;cv.height=vp.height;
+   await page.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;
+   added.push({name:file.name+" · Página "+n,source:"PDF INSERTADO",canvas:cv});
+  }
+  designs=designs.filter(x=>x.source!=="PDF INSERTADO").concat(added);
+  label.textContent=file.name+" · "+pdf.numPages+" página(s)";renderLibrary();
+ }catch(err){console.error(err);label.textContent="Error al importar PDF";}
+}
+document.querySelector("#pdfInput").addEventListener("change",e=>importPDF(e.target.files[0]));
 uvCanvas.addEventListener("click",e=>{selected=hit(e.clientX,e.clientY);uvSelection.textContent=selected>=0?"Isla UV "+(selected+1)+(assigned.has(selected)?" · Diseño aplicado":" · Vacía"):"Selecciona una isla UV";drawUV()});
 uvCanvas.addEventListener("dragover",e=>e.preventDefault());uvCanvas.addEventListener("drop",e=>{e.preventDefault();const i=hit(e.clientX,e.clientY),item=designs[Number(e.dataTransfer.getData("text/plain"))];assign(i,item)});
 new ResizeObserver(drawUV).observe(uvWrap);
