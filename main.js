@@ -396,7 +396,9 @@ sendClientButton.addEventListener("click", () => {
 
   let previewData;
   try {
+    currentPublicationId ||= createPublicationId();
     previewData = {
+      publicationId: currentPublicationId,
       model: new OBJExporter().parse(currentModel),
       // El mapa solo se incluye cuando hay diseños aplicados.
       texture: assigned.size ? atlas.toDataURL("image/png") : null,
