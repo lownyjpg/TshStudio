@@ -320,12 +320,12 @@ function drawUV(){
  const cx=w/2,cy=h/2;
  uvCtx.save();uvCtx.translate(cx+uvPanX,cy+uvPanY);uvCtx.scale(uvViewZoom,uvViewZoom);uvCtx.translate(-cx,-cy);
  uvCtx.drawImage(uvStaticCanvas,0,0,pixelW,pixelH,0,0,w,h);
+ uvCtx.restore();
  // Durante el arrastre solo se vuelve a dibujar la imagen activa; las demás UV quedan cacheadas.
  if(dragging){
   const rect=getImageRect(selected),item=assigned.get(selected);
   if(rect&&item?.design?.canvas){uvCtx.save();uvCtx.imageSmoothingEnabled=true;uvCtx.imageSmoothingQuality="high";uvCtx.drawImage(item.design.canvas,rect.x,rect.y,rect.w,rect.h);uvCtx.strokeStyle="#65a6ff";uvCtx.lineWidth=1.5;uvCtx.setLineDash([5,3]);uvCtx.strokeRect(rect.x,rect.y,rect.w,rect.h);uvCtx.setLineDash([]);const hs=7;[[rect.x,rect.y],[rect.x+rect.w,rect.y],[rect.x,rect.y+rect.h],[rect.x+rect.w,rect.y+rect.h]].forEach(([hx,hy])=>{uvCtx.fillStyle="#fff";uvCtx.strokeStyle="#3888fc";uvCtx.lineWidth=1.5;uvCtx.fillRect(hx-hs/2,hy-hs/2,hs,hs);uvCtx.strokeRect(hx-hs/2,hy-hs/2,hs,hs)});uvCtx.restore()}
  }
- uvCtx.restore();
  uvCanvas.dataset.ox=ox;uvCanvas.dataset.oy=oy;uvCanvas.dataset.scale=s;
 }
 let uvDrawQueued=false;
