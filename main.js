@@ -140,20 +140,29 @@ function loadOBJSource(url, name, temporaryUrl = null, materials = null) {
     currentUrl = temporaryUrl;
     if (!materials) applyPreviewMaterial(object);
 
-    // Analiza las UV originales del OBJ; no modifica ni recalcula sus coordenadas.
-    islands = detectIslands(object);
-    assigned.clear();
-    selected = -1;
-    uvCount.textContent = islands.length + " ISLA(S) UV DETECTADA(S)";
-    uvEmpty.classList.toggle("hidden", islands.length > 0);
-    uvSelection.textContent = islands.length
-      ? "Selecciona una isla UV para asignarle un diseño"
-      : "Este OBJ no contiene coordenadas UV";
-    drawUV();
-
+    // Añade primero el modelo: un error al analizar las UV no debe impedir verlo.
     scene.add(object);
     fitCamera(object);
     setModelStatus(name);
+
+    // Analiza las UV originales sin modificar la geometría.
+    try {
+      islands = detectIslands(object);
+      assigned.clear();
+      selected = -1;
+      uvCount.textContent = islands.length + " ISLA(S) UV DETECTADA(S)";
+      uvEmpty.classList.toggle("hidden", islands.length > 0);
+      uvSelection.textContent = islands.length
+        ? "Selecciona una isla UV para asignarle un diseño"
+        : "Este OBJ no contiene coordenadas UV";
+      drawUV();
+    } catch (uvError) {
+      console.error("Error analizando las UV; el modelo se mantiene visible:", uvError);
+      islands = [];
+      uvCount.textContent = "NO SE PUDIERON ANALIZAR LAS UV";
+      uvEmpty.classList.remove("hidden");
+      uvSelection.textContent = "El modelo cargó, pero ocurrió un error al analizar sus UV.";
+    }
   }, undefined, (error) => {
     console.error("Error cargando OBJ:", error);
     if (temporaryUrl) URL.revokeObjectURL(temporaryUrl);
@@ -252,7 +261,7 @@ animate();
 const uvCanvas=document.querySelector("#uvCanvas"),uvCtx=uvCanvas.getContext("2d"),uvWrap=document.querySelector("#uvCanvasWrap"),uvEmpty=document.querySelector("#uvEmpty"),uvCount=document.querySelector("#uvCount"),uvSelection=document.querySelector("#uvSelection"),library=document.querySelector("#designLibrary");
 let islands=[],selected=-1,designs=[],assigned=new Map(),atlas=document.createElement("canvas");atlas.width=atlas.height=2048;const atlasTexture=new THREE.CanvasTexture(atlas);atlasTexture.colorSpace=THREE.SRGBColorSpace;
 function meshes(root){const a=[];root.traverse(o=>{if(o.isMesh&&o.geometry?.attributes?.uv)a.push(o)});return a}
-function detectIslands(root){const result=[];for(const mesh of meshes(root)){const uv=mesh.geometry.attributes.uv,pos=mesh.geometry.attributes.position,idx=mesh.geometry.index,n=idx?idx.count/3:pos.count/3,tris=[];for(let t=0;t<n;t++){const tri=[];for(let k=0;k<3;k++){const id=idx?idx.getX(t*3+k):t*3+k;tri.push([uv.getX(id),uv.getY(id)])}tris.push(tri)}const p=tris.map((_,i)=>i),find=x=>p[x]===x?x:(p[x]=find(p[x])),join=(a,b)=>{a=find(a);b=find(b);if(a!==b)p[b]=a},edges=new Map();tris.forEach((tri,i)=>tri.forEach((a,k)=>{const b=tri[(k+1)%3],key=[a,b].map(q=>q.map(v=>Math.round(v*1e5)).join(",")).sort().join("|");if(edges.has(key))join(i,edges.get(key));else edges.set(key,i)}));const groups=new Map();tris.forEach((t,i)=>{const r=find(i);if(!groups.has(r))groups.set(r,[]);groups.get(r).push(t)});for(const ts of groups.values()){const vals=ts.flat(),us=vals.map(q=>q[0]),vs=vals.map(q=>q[1]);result.push({triangles:ts,b:{minU:Math.min(...us),maxU:Math.max(...us),minV:Math.min(...vs),maxV:Math.max(...vs)},mesh})}}return result.sort((a,b)=>(b.b.maxU-b.b.minU)*(b.b.maxV-b.b.minV)-(a.b.maxU-a.b.minU)*(a.b.maxV-a.b.minV))}
+function detectIslands(root){const result=[];for(const mesh of meshes(root)){const uv=mesh.geometry.attributes.uv,pos=mesh.geometry.attributes.position,idx=mesh.geometry.index,n=idx?idx.count/3:pos.count/3,tris=[];for(let t=0;t<n;t++){const tri=[];for(let k=0;k<3;k++){const id=idx?idx.getX(t*3+k):t*3+k;tri.push([uv.getX(id),uv.getY(id)])}tris.push(tri)}const p=tris.map((_,i)=>i),find=x=>p[x]===x?x:(p[x]=find(p[x])),join=(a,b)=>{a=find(a);b=find(b);if(a!==b)p[b]=a},edges=new Map();tris.forEach((tri,i)=>tri.forEach((a,k)=>{const b=tri[(k+1)%3],key=[a,b].map(q=>q.map(v=>Math.round(v*1e5)).join(",")).sort().join("|");if(edges.has(key))join(i,edges.get(key));else edges.set(key,i)}));const groups=new Map();tris.forEach((t,i)=>{const r=find(i);if(!groups.has(r))groups.set(r,[]);groups.get(r).push(t)});for(const ts of groups.values()){let minU=Infinity,maxU=-Infinity,minV=Infinity,maxV=-Infinity;for(const tri of ts)for(const q of tri){if(q[0]<minU)minU=q[0];if(q[0]>maxU)maxU=q[0];if(q[1]<minV)minV=q[1];if(q[1]>maxV)maxV=q[1]}result.push({triangles:ts,b:{minU,maxU,minV,maxV},mesh})}}return result.sort((a,b)=>(b.b.maxU-b.b.minU)*(b.b.maxV-b.b.minV)-(a.b.maxU-a.b.minU)*(a.b.maxV-a.b.minV))}
 function pointTri(p,a,b,c){const s=(p1,p2,p3)=>(p1[0]-p3[0])*(p2[1]-p3[1])-(p2[0]-p3[0])*(p1[1]-p3[1]),d=[s(p,a,b),s(p,b,c),s(p,c,a)];return !(d.some(x=>x<0)&&d.some(x=>x>0))}
 function hit(x,y){const r=uvCanvas.getBoundingClientRect(),u=(x-r.left-+uvCanvas.dataset.ox)/+uvCanvas.dataset.scale,v=1-(y-r.top-+uvCanvas.dataset.oy)/+uvCanvas.dataset.scale;return islands.findIndex(it=>it.triangles.some(t=>pointTri([u,v],...t)))}
 function drawUV(){const r=uvWrap.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2),w=Math.max(1,r.width-24),h=Math.max(1,r.height-24);uvCanvas.width=w*d;uvCanvas.height=h*d;uvCtx.setTransform(d,0,0,d,0,0);uvCtx.clearRect(0,0,w,h);if(!islands.length)return;const s=Math.min(w-36,h-36),ox=(w-s)/2,oy=(h-s)/2;uvCtx.fillStyle="#171c24";uvCtx.fillRect(ox,oy,s,s);uvCtx.strokeStyle="#303947";for(let k=0;k<=10;k++){const q=ox+s*k/10;uvCtx.beginPath();uvCtx.moveTo(q,oy);uvCtx.lineTo(q,oy+s);uvCtx.stroke();uvCtx.beginPath();uvCtx.moveTo(ox,q);uvCtx.lineTo(ox+s,q);uvCtx.stroke()}islands.forEach((it,i)=>{uvCtx.beginPath();it.triangles.forEach(t=>{t.forEach(([u,v],k)=>{const x=ox+u*s,y=oy+(1-v)*s;k?uvCtx.lineTo(x,y):uvCtx.moveTo(x,y)});uvCtx.closePath()});uvCtx.fillStyle=assigned.has(i)?"rgba(56,136,252,.38)":i===selected?"rgba(110,165,235,.3)":"rgba(174,190,211,.13)";uvCtx.fill();uvCtx.strokeStyle=i===selected?"#65a6ff":"#a4b2c4";uvCtx.lineWidth=i===selected?2:1;uvCtx.stroke();uvCtx.fillStyle="#fff";uvCtx.font="bold 11px sans-serif";uvCtx.textAlign="center";uvCtx.fillText(String(i+1).padStart(2,"0"),ox+(it.b.minU+it.b.maxU)*s/2,oy+(2-it.b.minV-it.b.maxV)*s/2)});uvCanvas.dataset.ox=ox;uvCanvas.dataset.oy=oy;uvCanvas.dataset.scale=s}
