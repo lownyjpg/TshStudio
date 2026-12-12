@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#e9ebef">
+  <title>Vista 3D de polera</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body { background: #e9ebef; font-family: Inter, Arial, sans-serif; }
+    #viewer { display: block; width: 100%; height: 100%; outline: none; }
+    .controls {
+      position: fixed; right: 22px; bottom: 22px; z-index: 2;
+      display: flex; align-items: center; gap: 12px;
+    }
+    .hint {
+      color: #6f7783; font-size: 11px; letter-spacing: .08em;
+      text-transform: uppercase; user-select: none;
+    }
+    button {
+      width: 42px; height: 42px; border: 1px solid rgba(35,42,52,.12);
+      border-radius: 50%; background: rgba(255,255,255,.86);
+      color: #303744; font-size: 19px; cursor: pointer;
+      box-shadow: 0 5px 18px rgba(25,32,43,.08);
+    }
+    button:hover { background: #fff; }
+    #loading {
+      position: fixed; inset: 0; display: grid; place-items: center;
+      color: #737b87; font-size: 12px; letter-spacing: .12em;
+      text-transform: uppercase; pointer-events: none;
+    }
+    #loading.hidden { display: none; }
+    #error {
+      position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%);
+      max-width: 90%; color: #555e6a; font-size: 13px; text-align: center;
+      display: none;
+    }
+    @media (max-width: 600px) {
+      .controls { right: 14px; bottom: 14px; }
+      .hint { font-size: 9px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="viewer"></canvas>
+  <div id="loading">Preparando visualizador 3D…</div>
+  <div id="error">No se pudo cargar la polera. Intenta actualizar la página.</div>
+  <div class="controls">
+    <span class="hint">Arrastra para girar · Scroll para acercar</span>
+    <button id="reset" type="button" aria-label="Restablecer vista" title="Restablecer vista">↺</button>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+  <script type="module">
+    import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+    import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js";
+    import { OBJLoader } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/OBJLoader.js";
+    import { MTLLoader } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/MTLLoader.js";
+
+    const canvas = document.querySelector("#viewer");
+    const loading = document.querySelector("#loading");
+    const errorBox = document.querySelector("#error");
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color("#e9ebef");
+
+    const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 1000);
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.target.set(0, 0.8, 0);
+    controls.minDistance = 0.5;
+    controls.maxDistance = 20;
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xb4bac4, 2.25));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.4);
+    keyLight.position.set(3, 5, 4);
+    scene.add(keyLight);
+    const fillLight = new THREE.DirectionalLight(0xdce7ff, 1.15);
+    fillLight.position.set(-4, 2, -3);
+    scene.add(fillLight);
+
+    let model = null;
+    let initialCamera = null;
+    let initialTarget = null;
+
+    function resize() {
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height, false);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function fitCamera(object) {
+      const bounds = new THREE.Box3().setFromObject(object);
+      const size = bounds.getSize(new THREE.Vector3());
+      const center = bounds.getCenter(new THREE.Vector3());
+      const maxDimension = Math.max(size.x, size.y, size.z) || 1;
+      const distance = maxDimension * 2.25;
+
+      camera.position.set(
+        center.x + distance * 0.9,
+        center.y + distance * 0.42,
+        center.z + distance * 1.15
+      );
+      camera.near = Math.max(maxDimension / 1000, 0.001);
+      camera.far = maxDimension * 100;
+      camera.updateProjectionMatrix();
+      controls.target.copy(center);
+      controls.minDistance = maxDimension * 0.25;
+      controls.maxDistance = maxDimension * 12;
+      controls.update();
+
+      initialCamera = camera.position.clone();
+      initialTarget = center.clone();
+    }
+
+    document.querySelector("#reset").addEventListener("click", () => {
+      if (!initialCamera || !initialTarget) return;
+      camera.position.copy(initialCamera);
+      controls.target.copy(initialTarget);
+      controls.update();
+    });
+
+    function showError(err) {
+      console.error("Error en visualizador:", err);
+      loading.classList.add("hidden");
+      errorBox.style.display = "block";
+    }
+
+    const mtlLoader = new MTLLoader();
+    mtlLoader.setPath("./assets/models/");
+    mtlLoader.setResourcePath("./assets/models/");
+
+    mtlLoader.load("libeo.mtl", (materials) => {
+      materials.preload();
+      Object.values(materials.materials).forEach((material) => {
+        if (material.bumpMap) {
+          material.normalMap = material.bumpMap;
+          material.bumpMap = null;
+        }
+        material.side = THREE.DoubleSide;
+        material.roughness = 0.88;
+      });
+
+      const objLoader = new OBJLoader();
+      objLoader.setMaterials(materials);
+      objLoader.load("./assets/models/libeo.obj", (object) => {
+        model = object;
+        scene.add(model);
+        fitCamera(model);
+        loading.classList.add("hidden");
+      }, undefined, showError);
+    }, undefined, showError);
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
