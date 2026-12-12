@@ -224,31 +224,48 @@ objDrop.addEventListener("drop", (event) => {
 
 const sendClientButton = document.querySelector("#sendClientButton");
 sendClientButton.addEventListener("click", () => {
-  if (!currentModel) { appStatus.textContent = "Primero carga un modelo OBJ"; return; }
+  if (!currentModel) {
+    appStatus.textContent = "Primero carga un modelo OBJ";
+    return;
+  }
+
+  let previewData;
   try {
-    const previewData = {
+    previewData = {
       model: new OBJExporter().parse(currentModel),
-      // Sin diseños asignados, el visor recibe el modelo completamente blanco y sin mapa.
+      // El mapa solo se incluye cuando hay diseños aplicados.
       texture: assigned.size ? atlas.toDataURL("image/png") : null,
       modelName: modelFileName.textContent || "Modelo 3D"
     };
-    // Abrir durante el clic del usuario para evitar el bloqueo de ventanas emergentes.
-    const opened = window.open("./client-view.html", "_blank");
-    if (!opened) {
-      appStatus.textContent = "Permite las ventanas emergentes para abrir la vista";
-      return;
-    }
-    try {
-      localStorage.setItem("tshstudio-client-preview", JSON.stringify(previewData));
-      appStatus.textContent = "Vista de cliente enviada";
-    } catch (storageError) {
-      opened.close();
-      throw new Error("El proyecto es demasiado grande para preparar la vista. Reduce el tamaño de los diseños.");
-    }
   } catch (error) {
-    console.error("No se pudo preparar la vista de cliente:", error);
-    appStatus.textContent = "No se pudo preparar la vista de cliente";
+    console.error("Error exportando el modelo para el visor:", error);
+    appStatus.textContent = "Error al exportar el modelo 3D";
+    return;
   }
+
+  // La comunicación directa evita el límite de tamaño de localStorage.
+  const opened = window.open("./client-view.html", "_blank");
+  if (!opened) {
+    appStatus.textContent = "Permite las ventanas emergentes para abrir la vista";
+    return;
+  }
+
+  appStatus.textContent = "Preparando vista de cliente…";
+  const receiveReady = (event) => {
+    if (event.origin !== window.location.origin ||
+        event.source !== opened ||
+        event.data?.type !== "tshstudio-client-ready") return;
+
+    window.removeEventListener("message", receiveReady);
+    try {
+      opened.postMessage({ type: "tshstudio-preview-data", data: previewData }, window.location.origin);
+      appStatus.textContent = "Vista de cliente enviada";
+    } catch (error) {
+      console.error("Error enviando datos al visor:", error);
+      appStatus.textContent = "No se pudieron enviar los datos al visor";
+    }
+  };
+  window.addEventListener("message", receiveReady);
 });
 
 loadDefaultModel();
