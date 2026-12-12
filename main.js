@@ -2,6 +2,7 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js";
 import { OBJLoader } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/OBJLoader.js";
 import { OBJExporter } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/exporters/OBJExporter.js";
+import { createPublicationId, listPublicationRecords, savePublicationDraft, deletePublicationDraft } from "./modules/project-publishing.js";
 
 const canvas = document.querySelector("#viewer");
 const canvasWrap = document.querySelector("#canvasWrap");
@@ -53,6 +54,7 @@ const objLoader = new OBJLoader();
 // Gestión de proyectos .tshstudio
 let projectDirty = false;
 let currentProjectFileName = "";
+let currentPublicationId = null;
 let selectedDesignIndex = -1;
 const projectNameInput = document.querySelector("#projectName");
 const clientNameInput = document.querySelector("#clientName");
@@ -79,18 +81,81 @@ function downloadProjectFile(data, filename) {
 function safeFileName(value) {
   return (value || "Proyecto TshStudio").replace(/[\\/:*?"<>|]+/g,"-").trim() || "Proyecto TshStudio";
 }
+function renderPublicationLibrary() {
+  const host = document.querySelector("#publicationLibrary");
+  if (!host) return;
+  const records = listPublicationRecords();
+  host.innerHTML = "";
+  if (!records.length) {
+    const empty = document.createElement("p");
+    empty.className = "library-empty";
+    empty.textContent = "Todavía no hay proyectos registrados.";
+    host.append(empty);
+    return;
+  }
+  records.forEach(record => {
+    const card = document.createElement("article");
+    card.className = "publication-card";
+    const details = document.createElement("div");
+    details.className = "publication-card-details";
+    const title = document.createElement("strong");
+    title.textContent = record.projectName || "Proyecto sin nombre";
+    const client = document.createElement("span");
+    client.textContent = record.clientName || "Cliente sin nombre";
+    const status = document.createElement("small");
+    status.textContent = "PREPARADO · " + String(record.id).slice(0, 8);
+    details.append(title, client, status);
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "publication-remove";
+    remove.textContent = "Quitar";
+    remove.title = "Quitar de esta lista local";
+    remove.addEventListener("click", () => {
+      if (confirm("¿Quitar este proyecto de la lista local? El archivo .tshstudio no se eliminará.")) {
+        deletePublicationDraft(record.id);
+        renderPublicationLibrary();
+      }
+    });
+    card.append(details, remove);
+    host.append(card);
+  });
+}
+
+function registerCurrentProject() {
+  if (!currentModel) {
+    appStatus.textContent = "Carga un modelo OBJ antes de registrar el proyecto";
+    return;
+  }
+  currentPublicationId ||= createPublicationId();
+  const record = savePublicationDraft({
+    id: currentPublicationId,
+    projectName: projectNameInput.value.trim(),
+    clientName: clientNameInput.value.trim(),
+    projectFileName: currentProjectFileName
+  });
+  if (!record) {
+    appStatus.textContent = "No se pudo registrar el proyecto en esta instalación";
+    return;
+  }
+  renderPublicationLibrary();
+  appStatus.textContent = "Proyecto preparado · falta conectar la publicación online";
+}
+
 function saveProject() {
   if (!currentModel) { appStatus.textContent = "Carga un modelo OBJ antes de guardar"; return false; }
   try {
+    currentPublicationId ||= createPublicationId();
     const data = {
-      format:"TshStudioProject", version:1,
+      format:"TshStudioProject", version:1, publicationId:currentPublicationId,
       projectName:projectNameInput.value, clientName:clientNameInput.value,
       model:new OBJExporter().parse(currentModel),
       designs:designs.map(item=>({name:item.name,source:item.source,image:item.canvas.toDataURL("image/png")})),
       assigned:[...assigned.entries()].map(([index,item])=>({index,designIndex:designs.indexOf(item.design),scaleX:item.scaleX,scaleY:item.scaleY,offsetX:item.offsetX,offsetY:item.offsetY}))
     };
     const filename=safeFileName(projectNameInput.value || currentProjectFileName || "Proyecto TshStudio")+".tshstudio";
-    downloadProjectFile(data,filename);currentProjectFileName=filename;setProjectDirty(false);
+    downloadProjectFile(data,filename);currentProjectFileName=filename;
+    savePublicationDraft({id:currentPublicationId,projectName:projectNameInput.value.trim(),clientName:clientNameInput.value.trim(),projectFileName:filename});
+    renderPublicationLibrary();setProjectDirty(false);
     appStatus.textContent="Proyecto guardado";bottomStatus.textContent=filename+" · guardado";return true;
   } catch(error) { console.error("Error guardando proyecto:",error);appStatus.textContent="No se pudo guardar el proyecto";return false; }
 }
@@ -99,6 +164,7 @@ async function loadProjectData(data) {
   const model=objLoader.parse(data.model);
   clearCurrentModel();currentModel=model;applyPreviewMaterial(model);scene.add(model);fitCamera(model);setModelStatus("Proyecto cargado");
   projectNameInput.value=data.projectName||"";clientNameInput.value=data.clientName||"";
+  currentPublicationId=typeof data.publicationId==="string"&&data.publicationId?data.publicationId:null;
   designs=[];assigned.clear();selectedDesignIndex=-1;
   for (const entry of (Array.isArray(data.designs)?data.designs:[])) {
     const img=new Image();
@@ -129,11 +195,13 @@ function confirmDiscardChanges(action) {
   else if(confirm("¿Descartar los cambios sin guardar?"))action();
 }
 document.querySelector("#saveProjectButton").addEventListener("click",saveProject);
+document.querySelector("#addPublicationButton").addEventListener("click",registerCurrentProject);
+renderPublicationLibrary();
 document.querySelector("#openProjectButton").addEventListener("click",()=>confirmDiscardChanges(()=>projectFileInput.click()));
 projectFileInput.addEventListener("change",e=>{openProjectFile(e.target.files?.[0]);e.target.value="";});
 document.querySelector("#newProjectButton").addEventListener("click",()=>confirmDiscardChanges(()=>{
   clearCurrentModel();islands=[];assigned.clear();designs=[];selected=-1;selectedDesignIndex=-1;
-  projectNameInput.value="";clientNameInput.value="";currentProjectFileName="";
+  projectNameInput.value="";clientNameInput.value="";currentProjectFileName="";currentPublicationId=null;
   renderLibrary();invalidateUVCache();uvCtx.clearRect(0,0,uvCanvas.width,uvCanvas.height);
   uvCount.textContent="ESPERANDO OBJ";uvEmpty.classList.remove("hidden");uvSelection.textContent="Selecciona una isla UV";
   appStatus.textContent="Proyecto nuevo";bottomStatus.textContent="Carga un modelo OBJ para comenzar";
