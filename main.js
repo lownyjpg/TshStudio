@@ -236,6 +236,9 @@ sendClientButton.addEventListener("click", () => {
       model: new OBJExporter().parse(currentModel),
       // El mapa solo se incluye cuando hay diseños aplicados.
       texture: assigned.size ? atlas.toDataURL("image/png") : null,
+      // Datos comerciales independientes del nombre del archivo OBJ.
+      projectName: document.querySelector("#projectName").value.trim(),
+      clientName: document.querySelector("#clientName").value.trim(),
       modelName: modelFileName.textContent || "Modelo 3D"
     };
   } catch (error) {
