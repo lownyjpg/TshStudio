@@ -4,9 +4,104 @@
 <body><div class="shell"><header class="top"><div class="brand"><span>T</span>TshStudio</div><div class="label">VISTA DE CLIENTE</div></header><main class="stage"><canvas id="view"></canvas><div class="error" id="error" hidden>No hay una vista preparada. Vuelve a TshStudio y presiona «Enviar a cliente».</div><div class="hint">Arrastra para rotar · Scroll para acercar o alejar</div></main></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
-import * as THREE from "three";import{OrbitControls}from"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js";import{OBJLoader}from"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/OBJLoader.js";
-const canvas=document.querySelector("#view"),error=document.querySelector("#error"),scene=new THREE.Scene();scene.background=new THREE.Color("#b9bdc3");const camera=new THREE.PerspectiveCamera(38,1,.01,1000),renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;scene.add(new THREE.HemisphereLight(0xffffff,0x626873,2.2));const key=new THREE.DirectionalLight(0xffffff,2.5);key.position.set(3,5,4);scene.add(key);const fill=new THREE.DirectionalLight(0xffffff,.8);fill.position.set(-4,2,-3);scene.add(fill);const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;
-function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}new ResizeObserver(resize).observe(canvas.parentElement);resize();
-try{const raw=localStorage.getItem("tshstudio-client-preview");if(!raw)throw Error("No preview");const data=JSON.parse(raw),model=new OBJLoader().parse(data.model);let texture=null;if(data.texture){texture=new THREE.TextureLoader().load(data.texture);texture.colorSpace=THREE.SRGBColorSpace}model.traverse(o=>{if(o.isMesh)o.material=new THREE.MeshStandardMaterial({color:0xffffff,...(texture?{map:texture}:{}),roughness:.82,metalness:.02,side:THREE.DoubleSide})});scene.add(model);const box=new THREE.Box3().setFromObject(model),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3()),max=Math.max(size.x,size.y,size.z)||1,d=max*2.25;camera.position.set(center.x+d*.9,center.y+d*.42,center.z+d*1.15);camera.near=Math.max(max/1000,.001);camera.far=max*100;camera.updateProjectionMatrix();controls.target.copy(center);controls.minDistance=max*.25;controls.maxDistance=max*12;controls.update()}catch(e){console.error(e);error.hidden=false}
-function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();
+import * as THREE from "three";
+import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js";
+import { OBJLoader } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/OBJLoader.js";
+
+const canvas = document.querySelector("#view");
+const error = document.querySelector("#error");
+const scene = new THREE.Scene();
+scene.background = new THREE.Color("#b9bdc3");
+const camera = new THREE.PerspectiveCamera(38, 1, .01, 1000);
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x626873, 2.2));
+const key = new THREE.DirectionalLight(0xffffff, 2.5);
+key.position.set(3, 5, 4);
+scene.add(key);
+const fill = new THREE.DirectionalLight(0xffffff, .8);
+fill.position.set(-4, 2, -3);
+scene.add(fill);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h, false);
+}
+new ResizeObserver(resize).observe(canvas.parentElement);
+resize();
+
+let modelLoaded = false;
+function loadPreview(data) {
+  try {
+    if (!data || typeof data.model !== "string") throw new Error("Los datos del modelo están incompletos.");
+    const model = new OBJLoader().parse(data.model);
+    let texture = null;
+    if (data.texture) {
+      texture = new THREE.TextureLoader().load(data.texture);
+      texture.colorSpace = THREE.SRGBColorSpace;
+    }
+    model.traverse((object) => {
+      if (!object.isMesh) return;
+      object.material = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        ...(texture ? { map: texture } : {}),
+        roughness: .82,
+        metalness: .02,
+        side: THREE.DoubleSide
+      });
+    });
+
+    scene.add(model);
+    const box = new THREE.Box3().setFromObject(model);
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    const max = Math.max(size.x, size.y, size.z) || 1;
+    const distance = max * 2.25;
+    camera.position.set(center.x + distance * .9, center.y + distance * .42, center.z + distance * 1.15);
+    camera.near = Math.max(max / 1000, .001);
+    camera.far = max * 100;
+    camera.updateProjectionMatrix();
+    controls.target.copy(center);
+    controls.minDistance = max * .25;
+    controls.maxDistance = max * 12;
+    controls.update();
+    modelLoaded = true;
+    error.hidden = true;
+  } catch (err) {
+    console.error("No se pudo cargar el modelo en el visor:", err);
+    error.textContent = "No se pudo cargar el modelo. Vuelve a TshStudio e inténtalo nuevamente.";
+    error.hidden = false;
+  }
+}
+
+window.addEventListener("message", (event) => {
+  if (event.origin !== window.location.origin ||
+      event.source !== window.opener ||
+      event.data?.type !== "tshstudio-preview-data") return;
+  loadPreview(event.data.data);
+});
+
+if (window.opener) {
+  window.opener.postMessage({ type: "tshstudio-client-ready" }, window.location.origin);
+} else {
+  error.textContent = "Abre esta vista desde el botón «Enviar a cliente» de TshStudio.";
+  error.hidden = false;
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
 </script></body></html>
