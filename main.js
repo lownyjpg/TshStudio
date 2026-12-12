@@ -50,6 +50,101 @@ let currentModel = null;
 let currentUrl = null;
 const objLoader = new OBJLoader();
 
+// Gestión de proyectos .tshstudio
+let projectDirty = false;
+let currentProjectFileName = "";
+let selectedDesignIndex = -1;
+const projectNameInput = document.querySelector("#projectName");
+const clientNameInput = document.querySelector("#clientName");
+const projectFileInput = document.querySelector("#projectFileInput");
+function setProjectDirty(value = true) {
+  projectDirty = value;
+  const heading = document.querySelector(".sidebar-heading h1");
+  if (heading) heading.textContent = (projectNameInput.value.trim() || "Proyecto nuevo") + (projectDirty ? " •" : "");
+  document.title = (projectDirty ? "● " : "") + "TshStudio — 3D T-Shirt Visualizer";
+}
+[projectNameInput, clientNameInput].forEach(input => input.addEventListener("input", () => setProjectDirty(true)));
+window.addEventListener("beforeunload", event => {
+  if (!projectDirty) return;
+  event.preventDefault();
+  event.returnValue = "";
+});
+function downloadProjectFile(data, filename) {
+  const blob = new Blob([JSON.stringify(data)], {type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function safeFileName(value) {
+  return (value || "Proyecto TshStudio").replace(/[\\/:*?"<>|]+/g,"-").trim() || "Proyecto TshStudio";
+}
+function saveProject() {
+  if (!currentModel) { appStatus.textContent = "Carga un modelo OBJ antes de guardar"; return false; }
+  try {
+    const data = {
+      format:"TshStudioProject", version:1,
+      projectName:projectNameInput.value, clientName:clientNameInput.value,
+      model:new OBJExporter().parse(currentModel),
+      designs:designs.map(item=>({name:item.name,source:item.source,image:item.canvas.toDataURL("image/png")})),
+      assigned:[...assigned.entries()].map(([index,item])=>({index,designIndex:designs.indexOf(item.design),scaleX:item.scaleX,scaleY:item.scaleY,offsetX:item.offsetX,offsetY:item.offsetY}))
+    };
+    const filename=safeFileName(projectNameInput.value || currentProjectFileName || "Proyecto TshStudio")+".tshstudio";
+    downloadProjectFile(data,filename);currentProjectFileName=filename;setProjectDirty(false);
+    appStatus.textContent="Proyecto guardado";bottomStatus.textContent=filename+" · guardado";return true;
+  } catch(error) { console.error("Error guardando proyecto:",error);appStatus.textContent="No se pudo guardar el proyecto";return false; }
+}
+async function loadProjectData(data) {
+  if (!data || data.format!=="TshStudioProject" || typeof data.model!=="string") throw new Error("Archivo de proyecto no válido.");
+  const model=objLoader.parse(data.model);
+  clearCurrentModel();currentModel=model;applyPreviewMaterial(model);scene.add(model);fitCamera(model);setModelStatus("Proyecto cargado");
+  projectNameInput.value=data.projectName||"";clientNameInput.value=data.clientName||"";
+  designs=[];assigned.clear();selectedDesignIndex=-1;
+  for (const entry of (Array.isArray(data.designs)?data.designs:[])) {
+    const img=new Image();
+    await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=entry.image;});
+    const cv=document.createElement("canvas");cv.width=img.naturalWidth;cv.height=img.naturalHeight;cv.getContext("2d").drawImage(img,0,0);
+    designs.push({name:entry.name||"Diseño",source:entry.source||"PROYECTO",canvas:cv});
+  }
+  islands=detectIslands(model);
+  (data.assigned||[]).forEach(entry=>{
+    const design=designs[entry.designIndex];if(!design||!islands[entry.index])return;
+    assigned.set(entry.index,{design,scaleX:Number(entry.scaleX)||1,scaleY:Number(entry.scaleY)||1,offsetX:Number(entry.offsetX)||0,offsetY:Number(entry.offsetY)||0});
+  });
+  uvCount.textContent=islands.length+" ISLA(S) UV DETECTADA(S)";uvEmpty.classList.toggle("hidden",islands.length>0);
+  selected=assigned.size?Number(assigned.keys().next().value):-1;invalidateUVCache();renderLibrary();applyAtlas();
+  uvSelection.textContent=assigned.size?"Proyecto restaurado · diseños y transformaciones recuperados":"Selecciona una isla UV para asignarle un diseño";
+  setProjectDirty(false);appStatus.textContent="Proyecto abierto correctamente";
+}
+function openProjectFile(file) {
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=async()=>{try{await loadProjectData(JSON.parse(reader.result));currentProjectFileName=file.name;}catch(error){console.error("Error abriendo proyecto:",error);appStatus.textContent="No se pudo abrir el proyecto";alert("No se pudo abrir el proyecto. Comprueba que el archivo .tshstudio sea válido.");}};
+  reader.onerror=()=>{appStatus.textContent="Error leyendo el archivo";};reader.readAsText(file);
+}
+function confirmDiscardChanges(action) {
+  if(!projectDirty){action();return;}
+  const save=confirm("Hay cambios sin guardar. ¿Quieres guardarlos antes de continuar?\n\nAceptar: guardar ahora · Cancelar: continuar sin guardar");
+  if(save){if(saveProject())action();}
+  else if(confirm("¿Descartar los cambios sin guardar?"))action();
+}
+document.querySelector("#saveProjectButton").addEventListener("click",saveProject);
+document.querySelector("#openProjectButton").addEventListener("click",()=>confirmDiscardChanges(()=>projectFileInput.click()));
+projectFileInput.addEventListener("change",e=>{openProjectFile(e.target.files?.[0]);e.target.value="";});
+document.querySelector("#newProjectButton").addEventListener("click",()=>confirmDiscardChanges(()=>{
+  clearCurrentModel();islands=[];assigned.clear();designs=[];selected=-1;selectedDesignIndex=-1;
+  projectNameInput.value="";clientNameInput.value="";currentProjectFileName="";
+  renderLibrary();invalidateUVCache();uvCtx.clearRect(0,0,uvCanvas.width,uvCanvas.height);
+  uvCount.textContent="ESPERANDO OBJ";uvEmpty.classList.remove("hidden");uvSelection.textContent="Selecciona una isla UV";
+  appStatus.textContent="Proyecto nuevo";bottomStatus.textContent="Carga un modelo OBJ para comenzar";
+  emptyState.classList.remove("hidden");setProjectDirty(false);loadDefaultModel();
+}));
+document.addEventListener("keydown",event=>{
+  const typing=/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||"");
+  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="s"){event.preventDefault();saveProject();}
+  if(!typing&&(event.key==="Delete"||event.key==="Backspace")&&selectedDesignIndex>=0){event.preventDefault();removeDesign(selectedDesignIndex);}
+});
+
 function resizeViewer() {
   const width = canvasWrap.clientWidth;
   const height = canvasWrap.clientHeight;
@@ -182,6 +277,7 @@ function loadOBJ(file) {
 
   const url = URL.createObjectURL(file);
   loadOBJSource(url, file.name, url);
+  setProjectDirty(true);
 }
 
 function loadDefaultModel() {
@@ -334,9 +430,10 @@ function drawUV(){
 let uvDrawQueued=false;
 function scheduleUVDraw(){if(uvDrawQueued)return;uvDrawQueued=true;requestAnimationFrame(()=>{uvDrawQueued=false;drawUV()})}
 function applyAtlas(){const c=atlas.getContext("2d");c.clearRect(0,0,2048,2048);c.fillStyle="#fff";c.fillRect(0,0,2048,2048);islands.forEach((it,i)=>{const item=assigned.get(i);if(!item)return;const b=it.b,x=b.minU*2048,y=(1-b.maxV)*2048,w=(b.maxU-b.minU)*2048,h=(b.maxV-b.minV)*2048;c.save();c.beginPath();it.triangles.forEach(t=>{t.forEach(([u,v],k)=>{k?c.lineTo(u*2048,(1-v)*2048):c.moveTo(u*2048,(1-v)*2048)});c.closePath()});c.clip();const dw=w*item.scaleX,dh=h*item.scaleY;c.drawImage(item.design.canvas,x+(w-dw)/2+item.offsetX*w,y+(h-dh)/2+item.offsetY*h,dw,dh);c.restore()});atlasTexture.needsUpdate=true;if(currentModel)meshes(currentModel).forEach(m=>(Array.isArray(m.material)?m.material:[m.material]).forEach(mat=>{mat.map=atlasTexture;mat.color.set(0xffffff);mat.needsUpdate=true}));drawUV()}
-function assign(i,item){if(i<0||!item)return;assigned.set(i,{design:item,scaleX:1,scaleY:1,offsetX:0,offsetY:0});selected=i;invalidateUVCache();uvSelection.textContent="Isla UV "+(i+1)+" · "+item.name;applyAtlas()}
-function renderLibrary(){library.innerHTML="";if(!designs.length){library.innerHTML='<p class="library-empty">Carga un archivo Illustrator para ver sus diseños.</p>';return}designs.forEach((it,i)=>{const card=document.createElement("div");card.className="design-card";card.draggable=true;const img=document.createElement("img");img.src=it.canvas.toDataURL();const name=document.createElement("span");name.textContent=it.name;const src=document.createElement("small");src.textContent=it.source;card.append(img,name,src);card.addEventListener("dragstart",e=>e.dataTransfer.setData("text/plain",String(i)));card.addEventListener("click",()=>assign(selected,it));library.append(card)})}
-async function importAI(file,slot){if(!file)return;const label=document.querySelector(slot===1?"#aiPrimaryName":"#aiSecondName");label.textContent="Importando…";try{const pdfjs=await import("https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.mjs");pdfjs.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.worker.mjs";const pdf=await pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise,source=slot===1?"DISEÑO PRINCIPAL":"SEGUNDO DISEÑO",added=[];for(let n=1;n<=pdf.numPages;n++){const page=await pdf.getPage(n),vp=page.getViewport({scale:1.5}),cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;await page.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;added.push({name:file.name+" · Mesa "+n,source,canvas:cv})}designs=designs.filter(x=>x.source!==source).concat(added);label.textContent=file.name+" · "+pdf.numPages+" mesa(s)";renderLibrary()}catch(err){console.error(err);label.textContent="Error: guarda el .AI con compatibilidad PDF"}}
+function assign(i,item){if(i<0||!item)return;assigned.set(i,{design:item,scaleX:1,scaleY:1,offsetX:0,offsetY:0});selected=i;invalidateUVCache();uvSelection.textContent="Isla UV "+(i+1)+" · "+item.name;applyAtlas();setProjectDirty(true)}
+function renderLibrary(){library.innerHTML="";if(!designs.length){library.innerHTML='<p class="library-empty">Carga un archivo Illustrator para ver sus diseños.</p>';return}designs.forEach((it,i)=>{const card=document.createElement("div");card.className="design-card"+(i===selectedDesignIndex?" selected":"");card.draggable=true;const img=document.createElement("img");img.src=it.canvas.toDataURL();const name=document.createElement("span");name.textContent=it.name;const src=document.createElement("small");src.textContent=it.source;card.append(img,name,src);card.addEventListener("dragstart",e=>e.dataTransfer.setData("text/plain",String(i)));card.addEventListener("click",()=>{selectedDesignIndex=i;renderLibrary();if(selected>=0)assign(selected,it)});card.addEventListener("contextmenu",e=>{e.preventDefault();selectedDesignIndex=i;renderLibrary();if(confirm("¿Eliminar este diseño de la biblioteca?"))removeDesign(i)});library.append(card)})}
+function removeDesign(index){if(index<0||index>=designs.length)return;const removed=designs[index];designs.splice(index,1);for(const [island,item] of [...assigned.entries()])if(item.design===removed)assigned.delete(island);selectedDesignIndex=-1;invalidateUVCache();renderLibrary();applyAtlas();setProjectDirty(true);appStatus.textContent="Diseño eliminado"}
+async function importAI(file,slot){if(!file)return;const label=document.querySelector(slot===1?"#aiPrimaryName":"#aiSecondName");label.textContent="Importando…";try{const pdfjs=await import("https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.mjs");pdfjs.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.worker.mjs";const pdf=await pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise,source=slot===1?"DISEÑO PRINCIPAL":"SEGUNDO DISEÑO",added=[];for(let n=1;n<=pdf.numPages;n++){const page=await pdf.getPage(n),vp=page.getViewport({scale:1.5}),cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;await page.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;added.push({name:file.name+" · Mesa "+n,source,canvas:cv})}designs=designs.filter(x=>x.source!==source).concat(added);label.textContent=file.name+" · "+pdf.numPages+" mesa(s)";renderLibrary();setProjectDirty(true)}catch(err){console.error(err);label.textContent="Error: guarda el .AI con compatibilidad PDF"}}
 document.querySelector("#aiInput").addEventListener("change",e=>importAI(e.target.files[0],1));
 async function importPDF(file){
  if(!file)return;
@@ -352,7 +449,7 @@ async function importPDF(file){
    added.push({name:file.name+" · Página "+n,source:"PDF INSERTADO",canvas:cv});
   }
   designs=designs.filter(x=>x.source!=="PDF INSERTADO").concat(added);
-  label.textContent=file.name+" · "+pdf.numPages+" página(s)";renderLibrary();
+  label.textContent=file.name+" · "+pdf.numPages+" página(s)";renderLibrary();setProjectDirty(true);
  }catch(err){console.error(err);label.textContent="Error al importar PDF";}
 }
 document.querySelector("#pdfInput").addEventListener("change",e=>importPDF(e.target.files[0]));
@@ -395,7 +492,7 @@ uvCanvas.addEventListener("pointermove",e=>{
 });
 function finishUVDrag(e){
  if(uvPanDrag){if(e&&uvCanvas.hasPointerCapture(e.pointerId))uvCanvas.releasePointerCapture(e.pointerId);uvPanDrag=null;uvCanvas.style.cursor="crosshair";return}
- if(!uvDrag)return;if(e&&uvCanvas.hasPointerCapture(e.pointerId))uvCanvas.releasePointerCapture(e.pointerId);uvDrag=null;invalidateUVCache();uvCanvas.style.cursor="crosshair";applyAtlas();controls.update();renderer.render(scene,camera)
+ if(!uvDrag)return;if(e&&uvCanvas.hasPointerCapture(e.pointerId))uvCanvas.releasePointerCapture(e.pointerId);uvDrag=null;invalidateUVCache();uvCanvas.style.cursor="crosshair";applyAtlas();setProjectDirty(true);controls.update();renderer.render(scene,camera)
 }
 uvCanvas.addEventListener("pointerup",finishUVDrag);uvCanvas.addEventListener("pointercancel",finishUVDrag);
 uvCanvas.addEventListener("wheel",e=>{
