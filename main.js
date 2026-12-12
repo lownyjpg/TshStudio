@@ -296,11 +296,14 @@ function drawUV(){
    uvCtx.save();uvCtx.globalAlpha=1;uvCtx.imageSmoothingEnabled=true;uvCtx.imageSmoothingQuality="high";
    uvCtx.drawImage(item.canvas,x,y,iw,ih);uvCtx.restore();
   }
-  // Dibuja el contorno real de los triángulos por encima de la imagen.
+  // Mantiene las líneas UV semitransparentes para dejar ver el diseño debajo.
+  uvCtx.save();
+  uvCtx.globalAlpha=0.4;
   uvCtx.beginPath();
   it.triangles.forEach(t=>{uvCtx.moveTo(ox+t[0][0]*s,oy+(1-t[0][1])*s);uvCtx.lineTo(ox+t[1][0]*s,oy+(1-t[1][1])*s);uvCtx.lineTo(ox+t[2][0]*s,oy+(1-t[2][1])*s);uvCtx.closePath()});
   if(!item){uvCtx.fillStyle="rgba(174,190,211,.13)";uvCtx.fill();uvCtx.fillStyle="#fff";uvCtx.font="bold 11px sans-serif";uvCtx.textAlign="center";uvCtx.fillText(String(i+1).padStart(2,"0"),ox+(b.minU+b.maxU)*s/2,oy+(2-b.minV-b.maxV)*s/2)}
   uvCtx.strokeStyle=i===selected?"#65a6ff":item?"#78aef5":"#a4b2c4";uvCtx.lineWidth=i===selected?2.5:1.2;uvCtx.stroke();
+  uvCtx.restore();
  });
  uvCanvas.dataset.ox=ox;uvCanvas.dataset.oy=oy;uvCanvas.dataset.scale=s;
 }
