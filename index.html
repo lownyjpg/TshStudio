@@ -17,6 +17,10 @@
       </a>
       <div class="topbar-center">3D GARMENT WORKSPACE</div>
       <div class="topbar-right">
+        <button class="tool-button project-action" id="newProjectButton" type="button">NUEVO</button>
+        <button class="tool-button project-action" id="openProjectButton" type="button">ABRIR</button>
+        <button class="tool-button project-action" id="saveProjectButton" type="button">GUARDAR</button>
+        <input id="projectFileInput" type="file" accept=".tshstudio,application/json" hidden>
         <button class="client-send-button" id="sendClientButton" type="button">↗ ENVIAR A CLIENTE</button>
         <span class="status-dot"></span>
         <span id="appStatus">Esperando modelo</span>
@@ -114,6 +118,6 @@
       }
     }
   </script>
-  <script type="module" src="./main.js?v=20"></script>
+  <script type="module" src="./main.js?v=21"></script>
 </body>
 </html>
