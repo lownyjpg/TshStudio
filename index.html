@@ -43,30 +43,18 @@
         </section>
 
         <section class="panel-section">
-          <div class="section-title"><span class="step">02</span><h2>Diseño Illustrator</h2></div>
-          <div class="coming-card">
-            <div class="ai-mark">Ai</div>
-            <div>
-              <strong>Archivo .AI</strong>
-              <small>Importación de artboards</small>
-            </div>
-            <span class="coming-tag">PRÓXIMO</span>
-          </div>
-          <p class="helper-text">Prepararemos la importación del documento Illustrator y la actualización de sus cinco mesas de trabajo.</p>
+          <div class="section-title"><span class="step">02</span><h2>Diseños Illustrator</h2></div>
+          <label class="ai-upload-card" for="aiInput"><span class="ai-mark">Ai</span><span><strong>Diseño principal</strong><small id="aiPrimaryName">Cargar archivo .AI</small></span><span class="upload-plus">＋</span></label>
+          <input id="aiInput" type="file" accept=".ai,application/pdf" hidden>
+          <label class="ai-upload-card secondary-ai" for="aiSecondInput"><span class="ai-mark">Ai</span><span><strong>Segundo diseño</strong><small id="aiSecondName">Cargar otro .AI desde tu PC</small></span><span class="upload-plus">＋</span></label>
+          <input id="aiSecondInput" type="file" accept=".ai,application/pdf" hidden>
+          <p class="helper-text">Usa archivos AI guardados con compatibilidad PDF. Sus mesas/páginas aparecerán en la biblioteca.</p>
         </section>
-
-        <section class="panel-section uv-section">
-          <div class="section-title"><span class="step">03</span><h2>Zonas de diseño</h2></div>
-          <div class="uv-list">
-            <div class="uv-row"><span class="uv-number">01</span><span>Zona frontal</span><span class="uv-state">Pendiente</span></div>
-            <div class="uv-row"><span class="uv-number">02</span><span>Zona trasera</span><span class="uv-state">Pendiente</span></div>
-            <div class="uv-row"><span class="uv-number">03</span><span>Manga izquierda</span><span class="uv-state">Pendiente</span></div>
-            <div class="uv-row"><span class="uv-number">04</span><span>Manga derecha</span><span class="uv-state">Pendiente</span></div>
-            <div class="uv-row"><span class="uv-number">05</span><span>Cuello / extra</span><span class="uv-state">Pendiente</span></div>
-          </div>
-          <p class="helper-text">Los nombres y asignaciones se ajustarán a las islas UV de tu OBJ.</p>
+        <section class="panel-section">
+          <div class="section-title"><span class="step">03</span><h2>Biblioteca de diseños</h2></div>
+          <div id="designLibrary" class="design-library"><p class="library-empty">Carga un archivo Illustrator para ver sus diseños.</p></div>
+          <p class="helper-text">Arrastra cada diseño hasta una isla UV.</p>
         </section>
-
         <footer class="sidebar-footer">
           <span class="footer-mark">T</span>
           <span>Created by Lowny.jpg</span>
@@ -74,6 +62,7 @@
         </footer>
       </aside>
 
+      <section class="uv-workspace"><div class="uv-toolbar"><span>UV WORKSPACE</span><span id="uvCount">ESPERANDO OBJ</span></div><div class="uv-canvas-wrap" id="uvCanvasWrap"><canvas id="uvCanvas"></canvas><div class="uv-empty" id="uvEmpty">Carga un OBJ para ver sus islas UV reales.</div></div><div class="uv-footer" id="uvSelection">Selecciona una isla UV</div></section>
       <section class="viewport">
         <div class="viewport-toolbar">
           <div class="viewport-label"><span class="live-dot"></span> VIEWPORT <span class="separator">/</span> PERSPECTIVE</div>
