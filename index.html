@@ -44,16 +44,16 @@
         </section>
 
         <section class="panel-section">
-          <div class="section-title"><span class="step">02</span><h2>Diseños Illustrator</h2></div>
+          <div class="section-title"><span class="step">02</span><h2>Importar diseños</h2></div>
           <label class="ai-upload-card" for="aiInput"><span class="ai-mark">Ai</span><span><strong>Diseño principal</strong><small id="aiPrimaryName">Cargar archivo .AI</small></span><span class="upload-plus">＋</span></label>
           <input id="aiInput" type="file" accept=".ai,application/pdf" hidden>
-          <label class="ai-upload-card secondary-ai" for="aiSecondInput"><span class="ai-mark">Ai</span><span><strong>Segundo diseño</strong><small id="aiSecondName">Cargar otro .AI desde tu PC</small></span><span class="upload-plus">＋</span></label>
-          <input id="aiSecondInput" type="file" accept=".ai,application/pdf" hidden>
-          <p class="helper-text">Usa archivos AI guardados con compatibilidad PDF. Sus mesas/páginas aparecerán en la biblioteca.</p>
+          <label class="ai-upload-card pdf-upload-card" for="pdfInput"><span class="pdf-mark">PDF</span><span><strong>Insertar PDF</strong><small id="pdfName">Cargar archivo .PDF desde tu PC</small></span><span class="upload-plus">＋</span></label>
+          <input id="pdfInput" type="file" accept=".pdf,application/pdf" hidden>
+          <p class="helper-text">Las mesas del Illustrator y las páginas del PDF aparecerán en la biblioteca como diseños independientes.</p>
         </section>
         <section class="panel-section">
           <div class="section-title"><span class="step">03</span><h2>Biblioteca de diseños</h2></div>
-          <div id="designLibrary" class="design-library"><p class="library-empty">Carga un archivo Illustrator para ver sus diseños.</p></div>
+          <div id="designLibrary" class="design-library"><p class="library-empty">Carga un archivo AI o inserta un PDF para ver sus diseños.</p></div>
           <p class="helper-text">Arrastra cada diseño hasta una isla UV.</p>
         </section>
         <footer class="sidebar-footer">
