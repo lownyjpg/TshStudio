@@ -271,8 +271,10 @@ sendClientButton.addEventListener("click", () => {
 
 loadDefaultModel();
 
+let pause3DForUV = false;
 function animate() {
   requestAnimationFrame(animate);
+  if (pause3DForUV) return;
   controls.update();
   renderer.render(scene, camera);
 }
@@ -371,7 +373,7 @@ uvCanvas.addEventListener("pointerdown",e=>{
  }
  if(!mode){index=hit(e.clientX,e.clientY);selected=index;rect=getImageRect(index);if(rect){mode="move"}}
  invalidateUVCache();uvSelection.textContent=selected>=0?"Isla UV "+(selected+1)+(assigned.has(selected)?" · Diseño seleccionado":" · Vacía"):"Selecciona una isla UV";
- if(mode&&rect&&assigned.has(selected)){uvDrag={pointerId:e.pointerId,mode,corner,startX:x,startY:y,lastX:x,lastY:y,rect,item:assigned.get(selected)};uvCanvas.setPointerCapture(e.pointerId);uvCanvas.style.cursor=mode==="move"?"move":"nwse-resize"}
+ if(mode&&rect&&assigned.has(selected)){pause3DForUV=true;uvDrag={pointerId:e.pointerId,mode,corner,startX:x,startY:y,lastX:x,lastY:y,rect,item:assigned.get(selected)};uvCanvas.setPointerCapture(e.pointerId);uvCanvas.style.cursor=mode==="move"?"move":"nwse-resize"}
  drawUV();
 });
 uvCanvas.addEventListener("pointermove",e=>{
@@ -381,7 +383,7 @@ uvCanvas.addEventListener("pointermove",e=>{
  else resizeUVImage(uvDrag.item,uvDrag.rect,x-uvDrag.startX,y-uvDrag.startY,uvDrag.corner,e.shiftKey);
  uvDrag.lastX=x;uvDrag.lastY=y;scheduleUVDraw();
 });
-function finishUVDrag(e){if(!uvDrag)return;if(e&&uvCanvas.hasPointerCapture(e.pointerId))uvCanvas.releasePointerCapture(e.pointerId);uvDrag=null;invalidateUVCache();uvCanvas.style.cursor="crosshair";applyAtlas()}
+function finishUVDrag(e){if(!uvDrag)return;if(e&&uvCanvas.hasPointerCapture(e.pointerId))uvCanvas.releasePointerCapture(e.pointerId);uvDrag=null;pause3DForUV=false;invalidateUVCache();uvCanvas.style.cursor="crosshair";applyAtlas();controls.update();renderer.render(scene,camera)}
 uvCanvas.addEventListener("pointerup",finishUVDrag);uvCanvas.addEventListener("pointercancel",finishUVDrag);
 uvCanvas.addEventListener("dragover",e=>e.preventDefault());uvCanvas.addEventListener("drop",e=>{e.preventDefault();const i=hit(e.clientX,e.clientY),item=designs[Number(e.dataTransfer.getData("text/plain"))];assign(i,item)});
 new ResizeObserver(drawUV).observe(uvWrap);
